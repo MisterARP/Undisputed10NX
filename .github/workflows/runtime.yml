@@ -10,9 +10,12 @@ jobs:
     container: devkitpro/devkita64:latest
     steps:
       - uses: actions/checkout@v4
-      - run: dkp-pacman -Syu --noconfirm --needed switch-sdl2 switch-mesa switch-libdrm_nouveau || true
       - run: |
-          cmake -S . -B rt -DCMAKE_TOOLCHAIN_FILE=$DEVKITPRO/cmake/Switch.cmake -DRUNTIME_ONLY=ON -DCMAKE_BUILD_TYPE=Release
+          apt-get update && apt-get install -y --no-install-recommends cmake make pkg-config
+          dkp-pacman -Sy --noconfirm --needed switch-sdl2 switch-mesa switch-libdrm_nouveau switch-pkg-config switch-cmake || true
+          cmake --version; ls $DEVKITPRO/cmake $DEVKITPRO/portlibs/switch/lib/pkgconfig | head -40
+      - run: |
+          cmake -S . -B rt -G 'Unix Makefiles' -DCMAKE_TOOLCHAIN_FILE=$DEVKITPRO/cmake/Switch.cmake -DRUNTIME_ONLY=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build rt -j$(nproc)
       - run: bash tools/bundle.sh rt bundle
       - uses: actions/upload-artifact@v4
