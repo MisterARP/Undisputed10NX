@@ -84,7 +84,18 @@ target_compile_options(undisputednx PRIVATE -fwrapv -fno-strict-aliasing -fsigne
 target_compile_options(at3 PRIVATE -fsigned-char)
 target_compile_options(imgui PRIVATE -fsigned-char)
 
+# hbmenu metadata. The icon is the player's own 256x256 JPEG (box art is not part of the repository):
+# put it at work/icon.jpg, or pass -DUNX_ICON=<path>; without one the default homebrew icon is used.
+set(UNX_TITLE "UFC Undisputed 2010" CACHE STRING "Title shown in hbmenu")
+set(UNX_AUTHOR "THQ" CACHE STRING "Author shown in hbmenu")
+set(UNX_VERSION "1.0.0" CACHE STRING "Version shown in hbmenu")
+set(UNX_ICON "${CMAKE_SOURCE_DIR}/work/icon.jpg" CACHE FILEPATH "256x256 JPEG icon for hbmenu")
 nx_generate_nacp(OUTPUT ${CMAKE_BINARY_DIR}/undisputednx.nacp
-                 NAME "UFC Undisputed 2010" AUTHOR "Undisputed10NX" VERSION "0.1.0")
-nx_create_nro(undisputednx_nro TARGET undisputednx OUTPUT ${CMAKE_BINARY_DIR}/undisputednx.nro
-              NACP ${CMAKE_BINARY_DIR}/undisputednx.nacp)
+                 NAME "${UNX_TITLE}" AUTHOR "${UNX_AUTHOR}" VERSION "${UNX_VERSION}")
+if(EXISTS "${UNX_ICON}")
+  nx_create_nro(undisputednx_nro TARGET undisputednx OUTPUT ${CMAKE_BINARY_DIR}/undisputednx.nro
+                NACP ${CMAKE_BINARY_DIR}/undisputednx.nacp ICON "${UNX_ICON}")
+else()
+  nx_create_nro(undisputednx_nro TARGET undisputednx OUTPUT ${CMAKE_BINARY_DIR}/undisputednx.nro
+                NACP ${CMAKE_BINARY_DIR}/undisputednx.nacp)
+endif()
