@@ -34,15 +34,15 @@ static void ensure_dir(const char *path) {
     if (stat(path, &st) != 0) mkdir(path, 0777);
 }
 
-// UndisputedNX: CPU clock. hbmenu leaves the CPU at 1020 MHz; the fights need more (config.txt cpu_mhz,
-// 1785 by default, 0 = leave it). The previous rate is restored on exit.
+// UndisputedNX: optional CPU clock (config.txt cpu_mhz, off by default: the game must run at stock clocks).
+// The previous rate is restored on exit.
 static ClkrstSession s_cpu_clk;
 static u32 s_cpu_prev_hz;
 static int s_cpu_clk_set;
 
 static void cpu_clock_apply(void) {
     const char *e = getenv("cpu_mhz");
-    long mhz = e ? strtol(e, NULL, 10) : 1785;
+    long mhz = e ? strtol(e, NULL, 10) : 0;
     if (mhz <= 0) return;
     if (R_FAILED(clkrstInitialize())) return;
     if (R_FAILED(clkrstOpenSession(&s_cpu_clk, PcvModuleId_CpuBus, 3))) return;

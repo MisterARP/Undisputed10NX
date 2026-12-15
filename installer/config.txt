@@ -4,5 +4,5 @@ render_scale_docked=3
 show_fps=0
 # idioma del juego: es, en, fr, de, it
 language=es
-# velocidad de la CPU en MHz durante el juego (1785 = máximo oficial, 1020 = normal, 0 = no tocar)
-cpu_mhz=1785
+# velocidad de la CPU en MHz (0 = la de serie, 1020; subirla es overclock y gasta más batería)
+cpu_mhz=0
