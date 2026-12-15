@@ -12,7 +12,8 @@ int cheats_enabled(int i);
 int cheats_conflict(int i);
 void cheats_set(int i, int on);
 int cheats_any(void);
-void cheats_tick(void);       // main thread, once per frame
+int cheats_apply(int i);      // menu, game paused: 1 when written
+void cheats_tick(void);
 void cheats_probe_log(void);  // log the values at each cheat address
 void cheats_load(const char *list);
 void cheats_save_list(char *out, size_t cap);

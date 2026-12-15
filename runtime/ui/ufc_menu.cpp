@@ -39,7 +39,7 @@ enum Str {
     S_PERF, S_PERF_OFF, S_PERF_FPS, S_PERF_FULL, S_PERF_HELP,
     S_DEFAULTS, S_DEFAULTS_DONE,
     S_ON, S_OFF,
-    S_CHEATS_INTRO, S_CHEATS_ACTIVE, S_CHEAT_CONFLICT,
+    S_CHEATS_INTRO, S_CHEATS_ACTIVE, S_CHEAT_CONFLICT, S_APPLY, S_CHEAT_APPLIED, S_CHEAT_NOT_HERE,
     S_SAVE100, S_SAVE100_HELP, S_SAVE100_MISSING, S_SAVE100_FOUND,
     S_SAVES_INTRO, S_SAVES_EMPTY, S_SAVES_DELETE_Q, S_SAVES_DELETE_WARN, S_DELETE, S_CANCEL, S_SAVES_DELETED,
     S_SAVES_FAILED, S_SAVES_USING_100, S_SAVES_PRESS_A,
@@ -83,13 +83,20 @@ static const char *const k_str[S_COUNT][L_N] = {
     {"Default graphics restored.", "Gráficos restablecidos.", "Graphismes rétablis.", "Grafica ripristinata."},
     {"ON", "SÍ", "OUI", "SÌ"},
     {"OFF", "NO", "NON", "NO"},
-    {"Cheats work while they are on. Turning one off keeps the values it already changed, so back up your saved data first if you want to keep it as it is.",
-     "Los trucos actúan mientras están activados. Al apagar uno se conservan los valores que ya cambió, así que haz una copia de tus datos guardados si quieres conservarlos tal cual.",
-     "Les codes agissent tant qu'ils sont activés. En désactiver un garde les valeurs déjà modifiées : sauvegardez vos données avant si vous voulez les garder intactes.",
-     "I trucchi agiscono finché sono attivi. Spegnerne uno mantiene i valori già cambiati: fai una copia dei dati salvati se vuoi conservarli così come sono."},
+    {"Open this menu on your fighter's screen in Career or in Create a Fighter, then apply a cheat. It changes the values once: save your game to keep them.",
+     "Abre este menú en la pantalla de tu luchador en Carrera o en Crear luchador y aplica un truco. Cambia los valores una vez: guarda la partida para conservarlos.",
+     "Ouvrez ce menu sur l'écran de votre combattant en Carrière ou en Création de combattant, puis appliquez un code. Il modifie les valeurs une fois : sauvegardez pour les garder.",
+     "Apri questo menu nella schermata del tuo lottatore in Carriera o in Crea lottatore, poi applica un trucco. Cambia i valori una volta: salva la partita per mantenerli."},
     {"active", "activos", "actifs", "attivi"},
     {"Turned off \"%s\": both change the same value.", "Se apagó \"%s\": los dos cambian el mismo valor.",
      "\"%s\" désactivé : les deux modifient la même valeur.", "\"%s\" spento: entrambi cambiano lo stesso valore."},
+    {"APPLY", "APLICAR", "APPLIQUER", "APPLICA"},
+    {"Applied: %s. Save your game to keep it.", "Aplicado: %s. Guarda la partida para conservarlo.",
+     "Appliqué : %s. Sauvegardez pour le garder.", "Applicato: %s. Salva la partita per mantenerlo."},
+    {"\"%s\" can't be applied on this screen. Go to your fighter's screen in Career or Create a Fighter and try again.",
+     "\"%s\" no se puede aplicar en esta pantalla. Ve a la pantalla de tu luchador en Carrera o en Crear luchador y vuelve a intentarlo.",
+     "\"%s\" ne peut pas être appliqué sur cet écran. Allez sur l'écran de votre combattant en Carrière ou en Création et réessayez.",
+     "\"%s\" non si può applicare in questa schermata. Vai alla schermata del tuo lottatore in Carriera o in Crea lottatore e riprova."},
     {"100% save *", "Partida al 100% *", "Sauvegarde à 100 % *", "Salvataggio al 100% *"},
     {"Plays with a save that has everything unlocked. Your own saves are kept apart and come back when you turn it off.",
      "Juega con una partida con todo desbloqueado. Tus partidas se guardan aparte y vuelven al apagarlo.",
@@ -255,7 +262,7 @@ static int game_lang_index(void) {
 static double now_s(void) { return (double)armGetSystemTick() / (double)armGetSystemTickFreq(); }
 static void notice(const std::string &s) {
     s_notice = s;
-    s_notice_until = now_s() + 4.0;
+    s_notice_until = now_s() + 7.0;
 }
 
 int ufc_menu_fps_mode(void) { return s_fps_mode; }
@@ -339,7 +346,6 @@ void ufc_menu_init(void) {
     std::string fps = cfg_get("show_fps", cfg_get("SHOW_FPS", "0").c_str());
     s_fps_mode = atoi(fps.c_str());
     if (s_fps_mode < 0 || s_fps_mode > 2) s_fps_mode = 1;
-    cheats_load(getenv("cheats"));
     s_game_lang_boot = game_lang_index();
     s_save100_boot = cfg_get("save_100", "0") == "1";
     load_fonts();
@@ -397,6 +403,29 @@ static bool toggle_row(const char *id, const char *label, const char *desc, bool
     ImVec2 ts = ImGui::CalcTextSize(t);
     float tx = on ? sx + 12.f : sx + sw - ts.x - 12.f;
     dl->AddText(ImVec2(tx, sy + (sh - ts.y) * 0.5f), IM_COL32(255, 255, 255, 230), t);
+    ImGui::PopID();
+    return pressed;
+}
+
+// A full-width row with a description and an action pill on the right. Returns true when pressed.
+static bool action_row(const char *id, const char *label, const char *desc, const char *action) {
+    ImGui::PushID(id);
+    float w = ImGui::GetContentRegionAvail().x;
+    ImVec2 as = ImGui::CalcTextSize(action);
+    float pw = as.x + 36.f, wrap = w - pw - 60.f;
+    ImVec2 ds = ImGui::CalcTextSize(desc, nullptr, false, wrap);
+    float h = ImGui::GetFontSize() + ds.y + 26.f;
+    ImVec2 p = ImGui::GetCursorScreenPos();
+    bool pressed = ImGui::Selectable("##row", false, 0, ImVec2(w, h));
+    bool focused = ImGui::IsItemFocused();
+    ImDrawList *dl = ImGui::GetWindowDrawList();
+    dl->AddText(ImVec2(p.x + 14.f, p.y + 8.f), ImGui::GetColorU32(ImGuiCol_Text), label);
+    dl->AddText(ImGui::GetFont(), ImGui::GetFontSize(), ImVec2(p.x + 14.f, p.y + 12.f + ImGui::GetFontSize()),
+                ImGui::GetColorU32(ImGuiCol_TextDisabled), desc, nullptr, wrap);
+    float ph = as.y + 16.f, px = p.x + w - pw - 18.f, py = p.y + (h - ph) * 0.5f;
+    dl->AddRectFilled(ImVec2(px, py), ImVec2(px + pw, py + ph),
+                      focused ? IM_COL32(200, 30, 36, 255) : IM_COL32(70, 72, 80, 255), ph * 0.5f);
+    dl->AddText(ImVec2(px + 18.f, py + 8.f), IM_COL32(255, 255, 255, 240), action);
     ImGui::PopID();
     return pressed;
 }
@@ -487,19 +516,10 @@ static void cheats_section(bool first_frame) {
     section_gap();
     for (int i = 0; i < cheats_count(); i++) {
         const char *const *t = k_cheat_text[i][s_lang];
-        if (toggle_row(cheats_id(i), t[0], t[1], cheats_enabled(i))) {
-            bool on = !cheats_enabled(i);
-            int other = cheats_conflict(i);
-            bool other_was = other >= 0 && cheats_enabled(other);
-            cheats_set(i, on);
-            char list[256];
-            cheats_save_list(list, sizeof list);
-            cfg_set("cheats", list);
-            if (on && other_was) {
-                char msg[256];
-                snprintf(msg, sizeof msg, T(S_CHEAT_CONFLICT), k_cheat_text[other][s_lang][0]);
-                notice(msg);
-            }
+        if (action_row(cheats_id(i), t[0], t[1], T(S_APPLY))) {
+            char msg[320];
+            snprintf(msg, sizeof msg, cheats_apply(i) ? T(S_CHEAT_APPLIED) : T(S_CHEAT_NOT_HERE), t[0]);
+            notice(msg);
         }
     }
 }
@@ -768,7 +788,7 @@ void ufc_menu_draw(bool *open, int tab_step, bool back_pressed) {
         }
         ImGui::Separator();
         // content
-        float footer = ImGui::GetFontSize() + 36.f;
+        float footer = ImGui::GetFontSize() * 3.f + 56.f;
         if (section_changed) ImGui::SetNextWindowFocus();
         char cid[16];
         snprintf(cid, sizeof cid, "##sec%d", s_section);
@@ -780,15 +800,16 @@ void ufc_menu_draw(bool *open, int tab_step, bool back_pressed) {
             case 3: language_section(); break;
             default: about_section(); break;
             }
-            if (!s_notice.empty() && now_s() < s_notice_until) {
-                section_gap();
-                ImGui::TextColored(ImVec4(0.45f, 0.85f, 0.45f, 1.f), "%s", s_notice.c_str());
-            }
         }
         ImGui::EndChild();
         // footer: restart notice and button hints
         ImGui::Separator();
-        if (s_restart_pending) ImGui::TextColored(ImVec4(1.f, 0.75f, 0.3f, 1.f), "%s", T(S_RESTART_PENDING));
+        if (!s_notice.empty() && now_s() < s_notice_until) {
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.45f, 0.85f, 0.45f, 1.f));
+            ImGui::TextWrapped("%s", s_notice.c_str());
+            ImGui::PopStyleColor();
+        }
+        else if (s_restart_pending) ImGui::TextColored(ImVec4(1.f, 0.75f, 0.3f, 1.f), "%s", T(S_RESTART_PENDING));
         else ImGui::NewLine();
         char hints[256];
         snprintf(hints, sizeof hints, "\xEE\x82\xA0 %s     \xEE\x82\xA1 %s     \xEE\x82\xA4\xEE\x82\xA5 %s     \xEE\x82\xA7 %s",

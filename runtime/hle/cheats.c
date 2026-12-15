@@ -89,35 +89,41 @@ int cheats_any(void) {
 
 static int addr_ok(uint32_t a, unsigned w) { return a >= 0x08800000u && a + w <= 0x0A000000u; }
 
-void cheats_tick(void) {
-    if (!g_mem || !cheats_any()) return;
+// The codes write fixed heap addresses that hold the career data only on some screens; elsewhere they are heap
+// headers or display lists, and writing them every frame hung or crashed the game. So a cheat is applied once,
+// when the player asks for it from the menu (the game is paused), and only if its targets look like the values
+// it changes (in range, not all zero). Returns 1 when written.
+int cheats_apply(int i) {
+    if (!g_mem || i < 0 || i >= N_CHEATS) return 0;
     parse_all();
-    static unsigned s_skips[N_CHEATS];
-    for (int i = 0; i < N_CHEATS; i++) {
-        if (!s_on[i]) continue;
-        int ok = 1, nonzero = 0;
-        for (int k = 0; k < s_nops[i] && ok; k++) {
-            const Op *o = &s_ops[i][k];
-            uint32_t cur = 0;
-            if (!addr_ok(o->addr, o->width)) { ok = 0; break; }
-            memcpy(&cur, host(o->addr), o->width);
-            if (cur > k_cheats[i].max_cur && cur != o->val) ok = 0;
-            if (cur) nonzero = 1;
+    int nonzero = 0;
+    for (int k = 0; k < s_nops[i]; k++) {
+        const Op *o = &s_ops[i][k];
+        uint32_t cur = 0;
+        if (!addr_ok(o->addr, o->width)) return 0;
+        memcpy(&cur, host(o->addr), o->width);
+        if (cur > k_cheats[i].max_cur && cur != o->val) {
+            fprintf(stderr, "[CHEAT] %s not applied: %08X holds %X\n", k_cheats[i].id, o->addr, cur);
+            return 0;
         }
-        if (!ok || !nonzero) {
-            if (s_skips[i]++ % 600 == 0)
-                fprintf(stderr, "[CHEAT] %s waits: its values are not in memory now\n", k_cheats[i].id);
-            continue;
-        }
-        for (int k = 0; k < s_nops[i]; k++) {
-            const Op *o = &s_ops[i][k];
-            uint8_t *h = host(o->addr);
-            if (o->width == 1) *h = (uint8_t)o->val;
-            else if (o->width == 2) { uint16_t v = (uint16_t)o->val; memcpy(h, &v, 2); }
-            else memcpy(h, &o->val, 4);
-        }
+        if (cur) nonzero = 1;
     }
+    if (!nonzero) {
+        fprintf(stderr, "[CHEAT] %s not applied: its values are not in memory now\n", k_cheats[i].id);
+        return 0;
+    }
+    for (int k = 0; k < s_nops[i]; k++) {
+        const Op *o = &s_ops[i][k];
+        uint8_t *h = host(o->addr);
+        if (o->width == 1) *h = (uint8_t)o->val;
+        else if (o->width == 2) { uint16_t v = (uint16_t)o->val; memcpy(h, &v, 2); }
+        else memcpy(h, &o->val, 4);
+    }
+    fprintf(stderr, "[CHEAT] %s applied\n", k_cheats[i].id);
+    return 1;
 }
+
+void cheats_tick(void) {}  // nothing runs every frame any more (see cheats_apply)
 
 // Log what each cheat address holds now (checks the codes against this disc).
 void cheats_probe_log(void) {
