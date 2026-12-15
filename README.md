@@ -30,7 +30,9 @@ What works:
 
 - Boot, main menu, and intro videos with audio; the intro videos now play in full and chain into each other.
 - **Exhibition** fights, with no graphics or audio glitches.
-- **Career** mode: cutscenes and fights. The Career menu text no longer overlaps (GE stencil is emulated).
+- **Career** mode: cutscenes and fights. Career menu text no longer overlaps (GE stencil is emulated).
+- **Title Mode** no longer closes the game.
+- **Create a Fighter**: you can enter and leave it without freezing.
 - Saving and loading (Memory Stick savedata), tutorial.
 - **Use game data**: the game data install now completes and is used.
 - **Ad-hoc**: searching for a match no longer crashes.
@@ -38,11 +40,10 @@ What works:
 
 Known issues:
 
-- Thin lines in some 3D cutscenes: a fix (GE-style primitive culling) is in testing.
-- Ad-hoc: going back to the menu leaves the loading transition looping (being worked on).
-- Fighter introductions: the frame rate drops and the crowd audio cuts out.
-- Fights run at about 21–26 fps at stock clocks; performance work continues and a deko3d renderer is planned.
-- Create a Fighter: the freeze when going back has not been re-checked yet.
+- Thin lines still appear in some 3D cutscenes.
+- Ad-hoc → Search for match: going back to the menu leaves the loading transition looping (it no longer crashes).
+- Fighter introductions: the frame rate drops and the crowd audio goes silent (it comes back when the fight starts).
+- Fights run at about 21–26 fps at stock clocks; the target is 30 fps without overclocking, and a deko3d renderer is planned.
 
 ## Installation (web installer)
 
