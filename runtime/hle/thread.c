@@ -456,6 +456,7 @@ void sched_check_events(void) {
 }
 
 Ctx *sched_current_ctx(void) { return tls_self ? &tls_self->ctx : NULL; }
+int sched_current_id(void) { return tls_self ? tls_self->id : 0; }
 
 void hle_wait_io(volatile int *done_flag) {
     Thread *self = tls_self;
@@ -1035,3 +1036,14 @@ void sceKernelSysClock2USecWide(Ctx *c) {
     RET(0);
 }
 void sceKernelUSec2SysClockWide(Ctx *c) { RET64(ARG(0)); }
+
+// Bring-up: one line per guest thread (state, what it waits for) for the console log.
+void sched_dump(void) {
+    static const char *wn[] = {"-", "sleep", "delay", "thread_end", "sema", "event", "vblank", "io", "gpu"};
+    FOR_EACH_THREAD(t) {
+        if (t->status == ST_DEAD) continue;
+        fprintf(stderr, "[HILO] %X '%s' estado=%d prio=%X espera=%s id=%X a=%X b=%X ra=%08X\n", t->id,
+                t->h.name, t->status, t->prio, t->wait_type < 9 ? wn[t->wait_type] : "?", t->wait_id, t->wait_a,
+                t->wait_b, t->ctx.r[31]);
+    }
+}

@@ -45,16 +45,26 @@ extern volatile uint32_t g_nx_last_hle_args[4];
 
 // Bring-up trace (UndisputedNX): the first HLE_TRACE_FIRST calls in full, then every 3 s the most
 // called imports, so a log from the console shows where the game is waiting.
-#define HLE_TRACE_FIRST 1500
+#define HLE_TRACE_FIRST 4000
 static uint32_t *g_calls;
+void sched_dump(void);
+int sched_current_id(void);
+static int noisy(const char *n) {
+    static const char *const skip[] = {"sceKernelLockLwMutex", "sceKernelUnlockLwMutex", "sceKernelGetThreadId",
+        "sceKernelCpuSuspendIntr", "sceKernelCpuResumeIntr", "sceKernelSignalSema", "sceKernelWaitSema",
+        "sceKernelPollSema", "sceKernelIsCpuIntrEnable", "sceKernelTryLockLwMutex_600"};
+    if (!strncmp(n, "__sceSas", 8)) return 1;
+    for (unsigned k = 0; k < sizeof skip / sizeof *skip; k++) if (!strcmp(n, skip[k])) return 1;
+    return 0;
+}
 static void trace(Ctx *c, uint32_t idx) {
     static unsigned first;
     static uint64_t last;
     if (!g_calls) g_calls = calloc(g_import_count, sizeof *g_calls);
     g_calls[idx]++;
-    if (first < HLE_TRACE_FIRST) {
+    if (first < HLE_TRACE_FIRST && !noisy(g_imports[idx].name)) {
         first++;
-        fprintf(stderr, "[HLE] %s(%08X, %08X, %08X, %08X) ra=%08X\n", g_imports[idx].name, c->r[4], c->r[5],
+        fprintf(stderr, "[HLE] %X %s(%08X, %08X, %08X, %08X) ra=%08X\n", sched_current_id(), g_imports[idx].name, c->r[4], c->r[5],
                 c->r[6], c->r[7], c->r[31]);
     }
     uint64_t now = hle_time_us();
@@ -69,6 +79,8 @@ static void trace(Ctx *c, uint32_t idx) {
         g_calls[best] = 0;
     }
     fprintf(stderr, " | ultima=%s ra=%08X\n", g_imports[idx].name, c->r[31]);
+    static int dumps;
+    if (dumps++ < 6) sched_dump();
     memset(g_calls, 0, g_import_count * sizeof *g_calls);
 }
 
