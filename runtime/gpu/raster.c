@@ -2784,8 +2784,29 @@ static void draw_prim(int prim, int count) {
     case 1: case 2:  // lines, line strip
         for (int i = 0; i + 1 < count; i += prim == 1 ? 2 : 1) {
             SVtx a, b;
-            to_screen(&v[i], &a, f.through, ps.tg.scale);
-            to_screen(&v[i + 1], &b, f.through, ps.tg.scale);
+            Vtx p0 = v[i], p1 = v[i + 1];
+            if (!f.through) {
+                // UndisputedNX: clip a 3D line against the near plane like the triangles (a line reaching behind
+                // the camera was projected through w <= 0 and crossed the screen as a long thin line), and drop
+                // one with an end outside the GE drawing range, as the GE does.
+                float d0 = p0.z + p0.w, d1 = p1.z + p1.w;
+                if (d0 < 0.f && d1 < 0.f) continue;
+                if ((d0 < 0.f) != (d1 < 0.f)) {
+                    float t = d0 / (d0 - d1);
+                    Vtx q;
+                    q.x = p0.x + (p1.x - p0.x) * t; q.y = p0.y + (p1.y - p0.y) * t;
+                    q.z = p0.z + (p1.z - p0.z) * t; q.w = p0.w + (p1.w - p0.w) * t;
+                    q.u = p0.u + (p1.u - p0.u) * t; q.v = p0.v + (p1.v - p0.v) * t;
+                    for (int k = 0; k < 4; k++) q.c[k] = p0.c[k] + (p1.c[k] - p0.c[k]) * t;
+                    if (d0 < 0.f) p0 = q; else p1 = q;
+                }
+                if (p0.w <= 0.f || p1.w <= 0.f) continue;
+                if (fabsf(p0.x) > 8.5f * p0.w || fabsf(p0.y) > 15.f * p0.w || fabsf(p1.x) > 8.5f * p1.w ||
+                    fabsf(p1.y) > 15.f * p1.w)
+                    continue;
+            }
+            to_screen(&p0, &a, f.through, ps.tg.scale);
+            to_screen(&p1, &b, f.through, ps.tg.scale);
             submit(JOB_LINE, &a, &b, NULL, 0);
         }
         break;
