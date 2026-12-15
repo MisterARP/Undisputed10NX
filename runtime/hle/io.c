@@ -1017,6 +1017,17 @@ void sceIoDevctl(Ctx *c) {
             mem_w32(p + 16, 64);  // sectors per cluster
         }
         break;
+    case 0x02415821:  // mscmhc0: register the insert/eject callback; it is told the stick is in
+        if (ARG(2) && ARG(3) >= 4) {
+            void hle_notify_callback(int uid, uint32_t arg);
+            hle_notify_callback((int)mem_r32(ARG(2)), 1);
+        }
+        break;
+    case 0x02415822:  // mscmhc0: unregister the callback
+        break;
+    case 0x02025801:  // mscmhc0: state, 4 = ready
+        if (out && outlen >= 4) mem_w32(out, 4);
+        break;
     case 0x02425823:  // ms0: inserted?
     case 0x02025806:
         if (out && outlen >= 4) mem_w32(out, 1);

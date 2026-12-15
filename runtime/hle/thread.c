@@ -74,6 +74,7 @@ typedef struct {
     ObjHeader h;
     uint32_t func, arg;
     int owner;
+    uint32_t notify_count, notify_arg;
 } Callback;
 
 static void *g_obj[MAX_OBJ];
@@ -735,7 +736,33 @@ void sceKernelWakeupThread(Ctx *c) {
     yield_if_needed();
 }
 
+void hle_call_guest(Ctx *c, uint32_t fn, uint32_t a0, uint32_t a1, uint32_t a2);
+
+// UndisputedNX: callbacks notified (sceKernelNotifyCallback, the memory stick's insert callback) run
+// when their thread next waits with CB or calls sceKernelCheckCallback.
+void hle_notify_callback(int uid, uint32_t arg) {
+    Callback *cb = obj_get(uid, OBJ_CALLBACK);
+    if (!cb) return;
+    cb->notify_count++;
+    cb->notify_arg = arg;
+}
+
+int hle_run_callbacks(Ctx *c) {
+    int ran = 0;
+    for (int k = 1; k < MAX_OBJ; k++) {
+        Callback *cb = g_obj[k];
+        if (!cb || cb->h.type != OBJ_CALLBACK || !cb->notify_count || cb->owner != tls_self->id) continue;
+        uint32_t n = cb->notify_count, a = cb->notify_arg;
+        cb->notify_count = 0;
+        cb->notify_arg = 0;
+        hle_call_guest(c, cb->func, n, a, cb->arg);
+        ran++;
+    }
+    return ran;
+}
+
 void thread_delay(Ctx *c, uint64_t usec, int allow_cb) {
+    if (allow_cb) hle_run_callbacks(c);
     (void)allow_cb;
     Thread *self = tls_self;
     if (usec < 200) usec = 200;  // the PSP never delays for less than this
@@ -821,7 +848,10 @@ static void wait_sema(Ctx *c) {
     RET(wait_on(c, W_SEMA, (int)ARG(0), ARG(2)));
 }
 void sceKernelWaitSema(Ctx *c) { wait_sema(c); }
-void sceKernelWaitSemaCB(Ctx *c) { wait_sema(c); }
+void sceKernelWaitSemaCB(Ctx *c) {
+    hle_run_callbacks(c);
+    wait_sema(c);
+}
 
 void sceKernelPollSema(Ctx *c) {
     Sema *s = obj_get((int)ARG(0), OBJ_SEMA);

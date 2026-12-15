@@ -109,7 +109,8 @@ void sceKernelMemset(Ctx *c) {
     for (uint32_t k = 0; k < n; k++) mem_w8(dst + k, (uint8_t)v);
     RET(dst);
 }
-void sceKernelCheckCallback(Ctx *c) { RET(0); }
+int hle_run_callbacks(Ctx *c);
+void sceKernelCheckCallback(Ctx *c) { RET((uint32_t)hle_run_callbacks(c)); }
 void sceKernelGetThreadExitStatus(Ctx *c) { RET(0); }
 void sceKernelGetThreadStackFreeSize(Ctx *c) { RET(0x4000); }
 void sceKernelRotateThreadReadyQueue(Ctx *c) { RET(0); }
