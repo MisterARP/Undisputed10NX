@@ -24,7 +24,7 @@ static void rb_sync(void) {
     if (!g_ring) return;
     mem_w32(g_ring + RB_READ, g_rb_read);
     mem_w32(g_ring + RB_WRITTEN, g_rb_written);
-    mem_w32(g_ring + RB_FREE, g_rb_inring);  // packetsAvail: packets held in the ring (as on the PSP)
+    mem_w32(g_ring + RB_FREE, g_rb_total - g_rb_inring);  // free packets: this game reads it so
 }
 static void rb_release(uint32_t n) {
     if (n > g_rb_inring) n = g_rb_inring;
@@ -145,7 +145,7 @@ void sceMpegRingbufferConstruct(Ctx *c) {
     uint32_t rb = ARG(0);
     memset(host(rb), 0, 0x2C);
     mem_w32(rb + RB_PACKETS, ARG(1));
-    mem_w32(rb + RB_FREE, 0);
+    mem_w32(rb + RB_FREE, ARG(1));
     mem_w32(rb + RB_PSIZE, PACKET);
     mem_w32(rb + RB_DATA, ARG(2));
     mem_w32(rb + RB_CB, ARG(4));
@@ -211,7 +211,7 @@ void sceMpegFlushAllStream(Ctx *c) {
 
 void sceMpegRingbufferAvailableSize(Ctx *c) {
     if (ARG(0) == g_ring && g_ring) { RET(g_rb_total - g_rb_inring); return; }
-    RET(mem_r32(ARG(0) + RB_PACKETS) - mem_r32(ARG(0) + RB_FREE));
+    RET(mem_r32(ARG(0) + RB_FREE));
 }
 
 // (ringbuf, numPackets, available): pull data through the game's callback
