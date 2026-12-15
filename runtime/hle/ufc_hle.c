@@ -1,0 +1,218 @@
+// SPDX-License-Identifier: MIT
+// PSP system calls that UFC Undisputed 2010 imports and the tkdr-nx runtime did not need.
+// Behaviour follows the PSP's documented semantics (as observed in PPSSPP and the pspsdk headers);
+// the code is written for this runtime.
+#include <string.h>
+#include "hle.h"
+#include "../gpu/gpu.h"
+
+void sceKernelCreateSema(Ctx *c);
+void sceKernelDeleteSema(Ctx *c);
+void sceKernelSignalSema(Ctx *c);
+void sceKernelWaitSema(Ctx *c);
+void sceKernelGetThreadId(Ctx *c);
+void sceKernelWaitEventFlag(Ctx *c);
+
+// Run another HLE function with the given arguments on this thread's context, keeping its other
+// argument registers; returns its v0.
+static uint32_t call_with(Ctx *c, HleFunc fn, uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t t0) {
+    uint32_t save[5] = {c->r[4], c->r[5], c->r[6], c->r[7], c->r[8]};
+    c->r[4] = a0; c->r[5] = a1; c->r[6] = a2; c->r[7] = a3; c->r[8] = t0;
+    fn(c);
+    memcpy(&c->r[4], save, sizeof save);
+    return c->r[2];
+}
+
+static uint32_t self_id(Ctx *c) {
+    uint32_t v0 = c->r[2];
+    uint32_t id = call_with(c, sceKernelGetThreadId, 0, 0, 0, 0, 0);
+    c->r[2] = v0;
+    return id;
+}
+
+// ---------------------------------------------------------------- LwMutex
+// Work area in guest memory (pspsdk SceLwMutexWorkarea): +0 count, +4 owner thread, +8 attr,
+// +12 waiters, +16 uid, then padding. Each LwMutex is backed by a semaphore (1 token) in thread.c.
+#define LW_COUNT 0
+#define LW_OWNER 4
+#define LW_ATTR 8
+#define LW_WAIT 12
+#define LW_UID 16
+#define LW_RECURSIVE 0x200u
+#define ERR_LWMUTEX_UNLOCKED 0x8002033Bu
+#define ERR_LWMUTEX_LOCKED 0x8002033Cu   // try-lock failed
+#define ERR_LWMUTEX_RECURSIVE 0x8002033Du
+#define ERR_LWMUTEX_UNLOCK_UNDERFLOW 0x8002033Eu
+
+void sceKernelCreateLwMutex(Ctx *c) {
+    uint32_t wa = ARG(0), name = ARG(1), attr = ARG(2), init = ARG(3);
+    uint32_t sema = call_with(c, sceKernelCreateSema, name, 0, init ? 0 : 1, 1, 0);
+    mem_w32(wa + LW_COUNT, init);
+    mem_w32(wa + LW_OWNER, init ? self_id(c) : 0);
+    mem_w32(wa + LW_ATTR, attr);
+    mem_w32(wa + LW_WAIT, 0);
+    mem_w32(wa + LW_UID, sema);
+    RET(0);
+}
+
+void sceKernelDeleteLwMutex(Ctx *c) {
+    uint32_t wa = ARG(0);
+    call_with(c, sceKernelDeleteSema, mem_r32(wa + LW_UID), 0, 0, 0, 0);
+    mem_w32(wa + LW_UID, 0);
+    RET(0);
+}
+
+static void lock_lw(Ctx *c, int try_only) {
+    uint32_t wa = ARG(0), n = ARG(1) ? ARG(1) : 1, timeout = ARG(2);
+    uint32_t me = self_id(c);
+    if (mem_r32(wa + LW_COUNT) && mem_r32(wa + LW_OWNER) == me) {
+        if (!(mem_r32(wa + LW_ATTR) & LW_RECURSIVE)) { RET(ERR_LWMUTEX_RECURSIVE); return; }
+        mem_w32(wa + LW_COUNT, mem_r32(wa + LW_COUNT) + n);
+        RET(0);
+        return;
+    }
+    if (mem_r32(wa + LW_COUNT) && try_only) { RET(ERR_LWMUTEX_LOCKED); return; }
+    mem_w32(wa + LW_WAIT, mem_r32(wa + LW_WAIT) + 1);
+    uint32_t r = call_with(c, sceKernelWaitSema, mem_r32(wa + LW_UID), 1, timeout, 0, 0);
+    mem_w32(wa + LW_WAIT, mem_r32(wa + LW_WAIT) - 1);
+    if (r) { RET(r); return; }
+    mem_w32(wa + LW_COUNT, n);
+    mem_w32(wa + LW_OWNER, me);
+    RET(0);
+}
+void sceKernelLockLwMutex(Ctx *c) { lock_lw(c, 0); }
+void sceKernelLockLwMutexCB(Ctx *c) { lock_lw(c, 0); }
+void sceKernelTryLockLwMutex_600(Ctx *c) { lock_lw(c, 1); }
+
+void sceKernelUnlockLwMutex(Ctx *c) {
+    uint32_t wa = ARG(0), n = ARG(1) ? ARG(1) : 1;
+    uint32_t count = mem_r32(wa + LW_COUNT);
+    if (!count) { RET(ERR_LWMUTEX_UNLOCKED); return; }
+    if (count < n) { RET(ERR_LWMUTEX_UNLOCK_UNDERFLOW); return; }
+    mem_w32(wa + LW_COUNT, count - n);
+    if (count - n == 0) {
+        mem_w32(wa + LW_OWNER, 0);
+        call_with(c, sceKernelSignalSema, mem_r32(wa + LW_UID), 1, 0, 0, 0);
+    }
+    RET(0);
+}
+
+// ---------------------------------------------------------------- kernel odds and ends
+static int g_dispatch_suspended;
+void sceKernelSuspendDispatchThread(Ctx *c) { RET(g_dispatch_suspended ? 0 : 1); g_dispatch_suspended = 1; }
+void sceKernelResumeDispatchThread(Ctx *c) { g_dispatch_suspended = 0; RET(0); }
+void sceKernelIsCpuIntrEnable(Ctx *c) { RET(1); }
+void sceKernelMemset(Ctx *c) {
+    uint32_t dst = ARG(0), v = ARG(1) & 0xFF, n = ARG(2);
+    for (uint32_t k = 0; k < n; k++) mem_w8(dst + k, (uint8_t)v);
+    RET(dst);
+}
+void sceKernelCheckCallback(Ctx *c) { RET(0); }
+void sceKernelGetThreadExitStatus(Ctx *c) { RET(0); }
+void sceKernelGetThreadStackFreeSize(Ctx *c) { RET(0x4000); }
+void sceKernelRotateThreadReadyQueue(Ctx *c) { RET(0); }
+void sceKernelReferSemaStatus(Ctx *c) {
+    // SceKernelSemaInfo: size, name[32], attr, initCount, currentCount, maxCount, numWaitThreads
+    uint32_t info = ARG(1);
+    if (info) {
+        mem_w32(info + 0, 56);
+        for (int k = 0; k < 32; k++) mem_w8(info + 4 + k, 0);
+        mem_w32(info + 36, 0);
+        mem_w32(info + 40, 1);
+        mem_w32(info + 44, 1);
+        mem_w32(info + 48, 1);
+        mem_w32(info + 52, 0);
+    }
+    RET(0);
+}
+void sceKernelRegisterSubIntrHandler(Ctx *c) { RET(0); }
+void sceKernelReleaseSubIntrHandler(Ctx *c) { RET(0); }
+void sceKernelEnableSubIntr(Ctx *c) { RET(0); }
+void sceKernelStopUnloadSelfModuleWithStatus(Ctx *c) { RET(0); }
+void sceKernelSetCompiledSdkVersion600_602(Ctx *c) { RET(0); }
+void sceKernelIcacheInvalidateAll(Ctx *c) { RET(0); }
+void sceKernelDcacheWritebackInvalidateAll(Ctx *c) { RET(0); }
+void sceKernelVolatileMemLock(Ctx *c) {
+    // the 4 MB "volatile" area of PSP-2000+: 0x08400000
+    if (ARG(1)) mem_w32(ARG(1), 0x08400000u);
+    if (ARG(2)) mem_w32(ARG(2), 0x00400000u);
+    RET(0);
+}
+
+// ---------------------------------------------------------------- I/O, UMD, power, display
+void sceIoIoctl(Ctx *c) { RET(0); }
+void sceIoChangeAsyncPriority(Ctx *c) { RET(0); }
+void sceUmdGetDriveStat(Ctx *c) { RET(0x32); }  // present | ready | inserted
+void scePowerGetPllClockFrequencyInt(Ctx *c) { RET(333); }
+void scePowerUnregisterCallback(Ctx *c) { RET(0); }
+void scePowerSetClockFrequency350(Ctx *c) { RET(0); }
+void sceDisplayGetFrameBuf(Ctx *c) {
+    if (ARG(0)) mem_w32(ARG(0), g_display.fb_addr);
+    if (ARG(1)) mem_w32(ARG(1), g_display.stride);
+    if (ARG(2)) mem_w32(ARG(2), g_display.format);
+    RET(0);
+}
+void sceImposeSetLanguageMode(Ctx *c) { RET(0); }
+
+// ---------------------------------------------------------------- GE: list control
+void sceGeUnsetCallback(Ctx *c) { RET(0); }
+void sceGeContinue(Ctx *c) { RET(0); }
+void sceGeBreak(Ctx *c) { RET(0); }
+
+// ---------------------------------------------------------------- utility
+// Game data install (the disc's INSDIR/INSTALL0.PPK cache on the memory stick): reported as done at
+// once; the game then reads from the disc, which on the Switch is as fast.
+static int g_install_status;  // 0 none, 1 init, 2 visible, 3 quit, 4 finished
+void sceUtilityGamedataInstallInitStart(Ctx *c) { g_install_status = 1; RET(0); }
+void sceUtilityGamedataInstallUpdate(Ctx *c) { if (g_install_status == 2) g_install_status = 3; RET(0); }
+void sceUtilityGamedataInstallShutdownStart(Ctx *c) { g_install_status = 4; RET(0); }
+void sceUtilityGamedataInstallGetStatus(Ctx *c) {
+    int s = g_install_status;
+    if (s == 1) g_install_status = 2;
+    else if (s == 4) g_install_status = 0;
+    RET(s);
+}
+void sceUtilityLoadModule(Ctx *c) { RET(0); }
+void sceUtilityUnloadModule(Ctx *c) { RET(0); }
+void sceUtilityGetSystemParamInt(Ctx *c) {
+    // 1 nickname-less ints: language (8) -> Spanish = 3? keep English (1); button swap: O=back (1)
+    uint32_t v = 0;
+    switch (ARG(0)) {
+    case 8: v = 1; break;   // language: English
+    case 9: v = 1; break;   // confirm button: X
+    case 5: v = 0; break;   // date format
+    case 6: v = 0; break;   // time format
+    }
+    if (ARG(1)) mem_w32(ARG(1), v);
+    RET(0);
+}
+
+// ---------------------------------------------------------------- audio
+void __sceSasGetOutputmode(Ctx *c) { RET(0); }
+void sceAtracGetInternalErrorInfo(Ctx *c) { if (ARG(1)) mem_w32(ARG(1), 0); RET(0); }
+
+// ---------------------------------------------------------------- network (ad hoc): unavailable
+void sceNetInit(Ctx *c) { RET(0); }
+void sceNetTerm(Ctx *c) { RET(0); }
+void sceNetGetLocalEtherAddr(Ctx *c) {
+    static const uint8_t mac[6] = {0x02, 0x55, 0x4E, 0x44, 0x4E, 0x58};
+    for (int k = 0; k < 6; k++) mem_w8(ARG(0) + k, mac[k]);
+    RET(0);
+}
+#define NET_UNAVAILABLE(name) void name(Ctx *c) { RET(0x80410D07u); }
+#define NET_OK(name) void name(Ctx *c) { RET(0); }
+NET_OK(sceNetAdhocInit) NET_OK(sceNetAdhocTerm) NET_OK(sceNetAdhocctlInit) NET_OK(sceNetAdhocctlTerm)
+NET_OK(sceNetAdhocMatchingInit) NET_OK(sceNetAdhocMatchingTerm) NET_OK(sceNetAdhocctlDelHandler)
+NET_OK(sceNetAdhocctlDisconnect) NET_OK(sceNetAdhocMatchingStop) NET_OK(sceNetAdhocMatchingDelete)
+NET_OK(sceNetAdhocMatchingSetHelloOpt)
+void sceNetAdhocctlAddHandler(Ctx *c) { RET(1); }
+void sceNetAdhocctlGetState(Ctx *c) { if (ARG(0)) mem_w32(ARG(0), 0); RET(0); }  // disconnected
+NET_UNAVAILABLE(sceNetAdhocctlConnect) NET_UNAVAILABLE(sceNetAdhocctlCreate) NET_UNAVAILABLE(sceNetAdhocctlJoin)
+NET_UNAVAILABLE(sceNetAdhocctlGetParameter) NET_UNAVAILABLE(sceNetAdhocPdpCreate) NET_UNAVAILABLE(sceNetAdhocPdpDelete)
+NET_UNAVAILABLE(sceNetAdhocPdpSend) NET_UNAVAILABLE(sceNetAdhocPdpRecv) NET_UNAVAILABLE(sceNetAdhocPtpOpen)
+NET_UNAVAILABLE(sceNetAdhocPtpConnect) NET_UNAVAILABLE(sceNetAdhocPtpListen) NET_UNAVAILABLE(sceNetAdhocPtpAccept)
+NET_UNAVAILABLE(sceNetAdhocPtpSend) NET_UNAVAILABLE(sceNetAdhocPtpRecv) NET_UNAVAILABLE(sceNetAdhocPtpFlush)
+NET_UNAVAILABLE(sceNetAdhocPtpClose) NET_UNAVAILABLE(sceNetAdhocPollSocket) NET_UNAVAILABLE(sceNetAdhocGetPdpStat)
+NET_UNAVAILABLE(sceNetAdhocMatchingCreate) NET_UNAVAILABLE(sceNetAdhocMatchingStart)
+NET_UNAVAILABLE(sceNetAdhocMatchingSelectTarget)
+NET_UNAVAILABLE(sceNetEtherNtostr) NET_UNAVAILABLE(sceNetEtherStrton)

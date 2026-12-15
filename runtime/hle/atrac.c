@@ -144,6 +144,34 @@ void sceAtracSetDataAndGetID(Ctx *c) {
     RET(id);
 }
 
+// Two-step form used by UFC 2010: reserve an id for a codec (0x1000 AT3+, 0x1001 AT3), then give it data.
+void sceAtracGetAtracID(Ctx *c) {
+    for (int k = 0; k < MAX_IDS; k++)
+        if (!g_at[k].used) {
+            memset(&g_at[k], 0, sizeof g_at[k]);
+            g_at[k].used = 2;  // reserved, no data yet
+            RET(k);
+            return;
+        }
+    RET(ERR_NO_ID);
+}
+
+void sceAtracSetData(Ctx *c) {
+    int id = (int)ARG(0);
+    if (id < 0 || id >= MAX_IDS || !g_at[id].used) { RET(ERR_BAD_ID); return; }
+    if (g_at[id].used == 1) { atrac_dec_free(g_at[id].dec); free(g_at[id].file); }
+    g_at[id].used = 0;
+    uint32_t save0 = c->r[4], save1 = c->r[5];
+    c->r[4] = ARG(1); c->r[5] = ARG(2);
+    // reuse the full set-up path, then move the result to the requested id
+    sceAtracSetDataAndGetID(c);
+    c->r[4] = save0; c->r[5] = save1;
+    int got = (int)c->r[2];
+    if (got < 0) return;
+    if (got != id) { g_at[id] = g_at[got]; memset(&g_at[got], 0, sizeof g_at[got]); }
+    RET(0);
+}
+
 void sceAtracReleaseAtracID(Ctx *c) {
     Atrac *a = get(ARG(0));
     if (!a) { RET(ERR_BAD_ID); return; }
