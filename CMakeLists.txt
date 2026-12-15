@@ -18,6 +18,18 @@ if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release)
 endif()
 
+# version shown in the log: short commit hash (+ "-mod" with local changes)
+execute_process(COMMAND git rev-parse --short HEAD WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+                OUTPUT_VARIABLE UNX_HASH OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+execute_process(COMMAND git status --porcelain --untracked-files=no WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+                OUTPUT_VARIABLE UNX_DIRTY OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+if(UNX_HASH)
+  if(UNX_DIRTY)
+    set(UNX_HASH "${UNX_HASH}-mod")
+  endif()
+  add_compile_definitions(TKDR_GIT_HASH="${UNX_HASH}")
+endif()
+
 file(GLOB HLE_SOURCES runtime/hle/*.c runtime/hle/*.cpp runtime/gpu/*.c runtime/ui/*.cpp)
 list(FILTER HLE_SOURCES EXCLUDE REGEX "runtime/hle/avc\\.c$")  # video decode: stubbed in nx/game
 
