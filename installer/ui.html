@@ -55,6 +55,7 @@ const ERR = {
   download: "No se pudo descargar una herramienta necesaria. Revisa tu conexión e inténtalo otra vez.",
   disk: "No hay espacio suficiente. El instalador necesita unos 4 GB libres.",
   receive: "No se encuentra ese archivo. Revisa la ruta.",
+  devkitpro: "Falta devkitPro. Instálalo desde devkitpro.org (con switch-dev, switch-sdl2 y switch-mesa) y vuelve a intentarlo.",
 };
 const order = [...document.querySelectorAll("#steps li")].map(li => li.dataset.s);
 document.getElementById("go").onclick = async () => {

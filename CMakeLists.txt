@@ -1,0 +1,53 @@
+﻿cmake_minimum_required(VERSION 3.20)
+project(undisputednx C CXX)
+set(CMAKE_CXX_STANDARD 17)
+
+# Output of the installer's recompile step (game-derived code: never commit)
+set(GEN_DIR "${CMAKE_SOURCE_DIR}/work/gen" CACHE PATH "Generated sources")
+include(${GEN_DIR}/sources.cmake)
+foreach(ov adhoc topmenu ingame1p cafcareer)
+    include(${GEN_DIR}/sources_${ov}.cmake)
+endforeach()
+
+if(NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE Release)
+endif()
+
+file(GLOB HLE_SOURCES runtime/hle/*.c runtime/hle/*.cpp runtime/gpu/*.c runtime/ui/*.cpp)
+list(FILTER HLE_SOURCES EXCLUDE REGEX "runtime/hle/avc\\.c$")  # video decode: stubbed in nx/game
+
+set(IMGUI third_party/imgui)
+add_library(imgui STATIC ${IMGUI}/imgui.cpp ${IMGUI}/imgui_draw.cpp ${IMGUI}/imgui_tables.cpp
+            ${IMGUI}/imgui_widgets.cpp ${IMGUI}/backends/imgui_impl_sdl2.cpp
+            ${IMGUI}/backends/imgui_impl_sdlrenderer2.cpp ${IMGUI}/backends/imgui_impl_opengl3.cpp)
+target_include_directories(imgui PUBLIC ${IMGUI})
+
+file(GLOB AT3_SOURCES third_party/at3_standalone/*.cpp)
+add_library(at3 STATIC ${AT3_SOURCES})
+target_include_directories(at3 PUBLIC third_party/at3_standalone PRIVATE third_party/at3_standalone/shim)
+
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(NX_SDL2 REQUIRED sdl2)
+pkg_check_modules(NX_GLESV2 REQUIRED glesv2)
+target_compile_definitions(imgui PRIVATE IMGUI_IMPL_OPENGL_ES3 IMGUI_DISABLE_DEFAULT_SHELL_FUNCTIONS)
+target_include_directories(imgui PRIVATE ${NX_SDL2_INCLUDE_DIRS} ${NX_GLESV2_INCLUDE_DIRS})
+
+list(APPEND HLE_SOURCES nx/switch/switch_platform.c nx/switch/switch_crash.c nx/switch/switch_diag.c
+     nx/switch/switch_pad.c nx/switch/switch_prof.c nx/game/ufc_game.c nx/game/overlays.c)
+add_executable(undisputednx runtime/main.c runtime/vfpu.c runtime/frontend.c runtime/perf_opts.c ${HLE_SOURCES}
+               ${GENERATED_SOURCES} ${GENERATED_SOURCES_ADHOC} ${GENERATED_SOURCES_TOPMENU}
+               ${GENERATED_SOURCES_INGAME1P} ${GENERATED_SOURCES_CAFCAREER})
+target_include_directories(undisputednx PRIVATE runtime runtime/gpu nx/switch nx/game ${GEN_DIR}
+                           ${NX_SDL2_INCLUDE_DIRS} ${NX_GLESV2_INCLUDE_DIRS})
+target_link_libraries(undisputednx PRIVATE at3 imgui ${NX_SDL2_LDFLAGS} ${NX_GLESV2_LDFLAGS}
+                      EGL glapi drm_nouveau stdc++ nx pthread m)
+# generated code relies on wrapping arithmetic and unaligned memcpy
+target_compile_options(undisputednx PRIVATE -fwrapv -fno-strict-aliasing -fsigned-char -ffp-contract=off
+                       -Wno-unused-label -Wno-unused-variable)
+target_compile_options(at3 PRIVATE -fsigned-char)
+target_compile_options(imgui PRIVATE -fsigned-char)
+
+nx_generate_nacp(OUTPUT ${CMAKE_BINARY_DIR}/undisputednx.nacp
+                 NAME "UFC Undisputed 2010" AUTHOR "UndisputedNX" VERSION "0.1.0")
+nx_create_nro(undisputednx_nro TARGET undisputednx OUTPUT ${CMAKE_BINARY_DIR}/undisputednx.nro
+              NACP ${CMAKE_BINARY_DIR}/undisputednx.nacp)

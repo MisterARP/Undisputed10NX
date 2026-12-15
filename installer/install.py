@@ -236,9 +236,19 @@ def step_recompile(elf):
 
 def step_build():
     STATE["step"] = "build"
-    script = ROOT / "nx" / "build.ps1"
-    subprocess.run(["powershell", "-ExecutionPolicy", "Bypass", "-File", str(script),
-                    "-Gen", str(WORK / "gen"), "-Out", str(OUTPUT / SD_FOLDER)], check=True)
+    build = WORK / "build"
+    nro = build / "undisputednx.nro"
+    if not nro.exists():
+        bash = Path(os.environ.get("DEVKITPRO_MSYS", r"C:\devkitPro\msys2")) / "usr/bin/bash.exe"
+        if not bash.exists():
+            raise ValueError("devkitpro")
+        to_posix = lambda p: "/" + p.drive[0].lower() + p.as_posix()[2:]
+        subprocess.run([str(bash), "-lc", f"sh '{to_posix(ROOT / 'nx/build.sh')}' '{to_posix(WORK / 'gen')}' "
+                        f"'{to_posix(build)}'"], check=True)
+    dest = OUTPUT / SD_FOLDER
+    dest.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(nro, dest / "undisputednx.nro")
+    shutil.copy2(WORK / "gen" / "image.bin", dest / "image.bin")
     log("undisputednx.nro compilado")
 
 
