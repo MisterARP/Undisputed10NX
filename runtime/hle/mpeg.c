@@ -221,6 +221,7 @@ void sceMpegGetAvcAu(Ctx *c) {
         int used = avc_next_au(g_video.d + g_video.r, (int)(g_video.w - g_video.r), &got);
         g_video.r += (size_t)used;
         g_video_out += (uint64_t)used;
+        if (!used && !got) break;  // a partial access unit: wait for more data
     }
     release_packets();
     if (!got) { RET(MPEG_ERR_NO_DATA); return; }
