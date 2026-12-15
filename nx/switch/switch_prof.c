@@ -14,6 +14,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
+#include <string.h>
 
 #define PROF_PATH        "sdmc:/switch/undisputednx/logs/profile.bin"
 #define PROF_PERIOD_NS   2000000ULL   // 500 samples/s
@@ -120,7 +121,12 @@ static void prof_sample(Handle h) {
         return;
     }
     (void)rc_resume;
-    if (s_log_mode) hist_add(to_text_off(ctx.pc.x));
+    if (s_log_mode) {
+        uint32_t prev;
+        memcpy(&prev, (const void *)(uintptr_t)(ctx.pc.x - 4), 4);
+        if ((prev & 0xFFE0001Fu) == 0xD4000001u) return;  // stopped right after an svc: waiting, not running
+        hist_add(to_text_off(ctx.pc.x));
+    }
     else push_pair(to_text_off(ctx.pc.x), to_text_off(ctx.lr));
     s_samples++;
 }
@@ -145,8 +151,15 @@ static void prof_main(void *arg) {
             }
             next_mark += freq;
         }
-        Handle h = (Handle)tkdr_switch_diag_role_handle(s_role, 0);
-        prof_sample(h);
+        if (s_log_mode) {  // every guest thread; the ones blocked in a kernel wait are skipped
+            for (int i = 0; i < 32; i++) {
+                Handle hh = (Handle)tkdr_switch_diag_role_handle(s_role, i);
+                if (hh) prof_sample(hh);
+            }
+        } else {
+            Handle h = (Handle)tkdr_switch_diag_role_handle(s_role, 0);
+            prof_sample(h);
+        }
 
         if (!fail_warned && s_samples == 0 && s_failed >= 50) {
             fail_warned = 1;

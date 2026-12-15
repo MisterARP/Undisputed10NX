@@ -115,3 +115,19 @@ void call_indirect(Ctx *c, uint32_t addr);
 void hle_call(Ctx *c, uint32_t import_index);
 void vfpu_exec(Ctx *c, uint32_t pc, uint32_t insn);
 void recomp_trap(Ctx *c, uint32_t pc, const char *why);
+
+// Generated code (recomp/emit.py defines RECOMP_GEN): each function keeps the guest memory base in a local
+// (M), so it is not reloaded from g_mem after every store. Helpers above keep using g_mem.
+#if defined(RECOMP_GEN) && !defined(TKDR_MEMWATCH_R)
+#define GH(a) (M + ((a) & 0x1FFFFFFFu))
+static inline uint32_t gm_r32(const uint8_t *p) { uint32_t v; memcpy(&v, p, 4); return v; }
+static inline uint16_t gm_r16(const uint8_t *p) { uint16_t v; memcpy(&v, p, 2); return v; }
+static inline void gm_w32(uint8_t *p, uint32_t v) { memcpy(p, &v, 4); }
+static inline void gm_w16(uint8_t *p, uint16_t v) { memcpy(p, &v, 2); }
+#define mem_r32(a) gm_r32(GH(a))
+#define mem_r16(a) gm_r16(GH(a))
+#define mem_r8(a) (*GH(a))
+#define mem_w32(a, v) gm_w32(GH(a), (v))
+#define mem_w16(a, v) gm_w16(GH(a), (uint16_t)(v))
+#define mem_w8(a, v) (*GH(a) = (uint8_t)(v))
+#endif

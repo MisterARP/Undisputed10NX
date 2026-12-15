@@ -12,7 +12,9 @@ from collections import Counter
 
 from . import analyze
 
-R = "c->r[{}]".format
+def R(n):
+    # $zero reads as a constant: the compiler no longer reloads c->r[0] around every store
+    return "0u" if n == 0 else f"c->r[{n}]"
 
 # RECOMP_CHECK=1: verify every function preserves $s0-$s7, $sp and $fp
 CHECK_CALLEE_SAVED = os.environ.get("RECOMP_CHECK") == "1"
@@ -37,7 +39,7 @@ HOOKS = _load_hooks()
 
 
 def S(n):
-    return f"(int32_t)c->r[{n}]"
+    return "0" if n == 0 else f"(int32_t)c->r[{n}]"
 
 
 def F(n):
@@ -267,7 +269,10 @@ class FunctionEmitter:
             out.append(f"void {name}_orig(Ctx *c);")
             out.append(f"__attribute__((weak)) void {name}(Ctx *c) {{ {name}_orig(c); }}")
             name += "_orig"
-        out.append(f"void {name}(Ctx *c) {{")
+        # restrict: guest memory never overlaps the Ctx, so register values stay in host registers across
+        # guest loads and stores; M: the guest memory base, loaded once per function (RECOMP_GEN in recomp.h)
+        out.append(f"void {name}(Ctx *restrict c) {{")
+        out.append("    uint8_t *const M = g_mem; (void)M;")
         if self.start in PROBES:
             out.append(f"    recomp_probe(c, {self.start:#010x}u);")
         first = p.insns[self.start]
@@ -360,7 +365,7 @@ def generate(elf_path, out_dir, per_file=400):
     for f0 in range(0, len(funcs), per_file):
         chunk = funcs[f0:f0 + per_file]
         name = f"funcs_{PREFIX + '_' if PREFIX else ''}{f0 // per_file:03d}.c"
-        lines = ['#include "recomp.h"', ""]
+        lines = ['#define RECOMP_GEN', '#include "recomp.h"', ""]
         lines += [f"void {fn(a)}(Ctx *c);" for a, _ in funcs]
         lines.append("")
         for start, size in chunk:
