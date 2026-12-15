@@ -6,6 +6,7 @@ slots are emitted before the transfer, with the branch condition captured first.
 """
 import json
 import os
+import struct
 import sys
 from collections import Counter
 
@@ -404,9 +405,16 @@ def generate(elf_path, out_dir, per_file=400):
 
 def main():
     global PREFIX
-    elf_path, out_dir = sys.argv[1], sys.argv[2]
-    if len(sys.argv) > 3:  # overlay: python -m recomp.emit <overlay.elf> <dir> <prefix>
-        PREFIX = sys.argv[3]
+    args = [a for a in sys.argv[1:] if not a.startswith("--callers=")]
+    for a in sys.argv[1:]:  # --callers=ov1.bin,ov2.bin: MWo3 overlays that call into this executable
+        if a.startswith("--callers="):
+            for path in a[10:].split(","):
+                blob = open(path, "rb").read()
+                load, text = struct.unpack_from("<II", blob, 8)[0], struct.unpack_from("<I", blob, 12)[0]
+                analyze.EXTERNAL_CODE.append((load + 0x40, blob[0x40:0x40 + text]))
+    elf_path, out_dir = args[0], args[1]
+    if len(args) > 2:  # overlay: python -m recomp.emit <overlay.elf> <dir> <prefix>
+        PREFIX = args[2]
     p, stats = generate(elf_path, out_dir)
     print(f"{len(p.functions)} functions written to {out_dir}")
     for k, v in sorted(stats.items()):

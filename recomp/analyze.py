@@ -76,6 +76,10 @@ def data_constructors(img):
     return sorted({v for _, v in best})
 
 
+# (load address, bytes) of code that runs alongside this executable and calls into it (overlays)
+EXTERNAL_CODE = []
+
+
 class Program:
     def __init__(self, path):
         self.img = img = elf.load(path)
@@ -155,6 +159,24 @@ class Program:
             if s in img.sections:
                 starts.setdefault(img.sections[s].addr, "section")
         starts.setdefault(img.entry, "entry")
+        # calls into this executable from code loaded later (UFC 2010's overlays): jal/j targets and
+        # lui+addiu code addresses found in those blobs
+        for base, blob in EXTERNAL_CODE:
+            words = struct.unpack_from(f"<{len(blob) // 4}I", blob)
+            for k, w in enumerate(words):
+                op = w >> 26
+                if op in (2, 3):
+                    t = ((base + 4 * k) & 0xF0000000) | ((w & 0x3FFFFFF) << 2)
+                    if self.in_text(t) and t not in case_labels:
+                        starts.setdefault(t, "external")
+                elif op == 0x0F:  # lui rt, hi ... addiu rX, rt, lo
+                    rt, hi = (w >> 16) & 31, w & 0xFFFF
+                    for x in words[k + 1:k + 9]:
+                        if x >> 26 == 0x09 and (x >> 21) & 31 == rt:
+                            t = ((hi << 16) + ((x & 0xFFFF) ^ 0x8000) - 0x8000) & 0xFFFFFFFF
+                            if self.in_text(t) and not t & 3 and t not in case_labels:
+                                starts.setdefault(t, "external")
+                            break
         # functions reached only through pointers built at run time: `addiu sp, sp, -N` right after a
         # `jr ra`, its delay slot and any alignment nops starts a function
         for lo, hi in self.ranges:
