@@ -338,6 +338,20 @@ static int parse_lbn(const char *p, uint32_t *lba, uint32_t *size) {
 #define PSP_O_TRUNC 0x0400
 #define PSP_O_EXCL 0x0800
 
+// UndisputedNX: a file missing from an install folder (ms0:/PSP/SAVEDATA/<id>/INSTALL0.PPK) is read from the
+// disc's /PSP_GAME/INSDIR, so "installing" the game data needs no 400 MB copy (see sceUtilityGamedataInstall).
+static int install_redirect(const char *p, IsoEntry *e) {
+    if (*p == '/') p++;
+    if (strncasecmp(p, "PSP/SAVEDATA/", 13)) return 0;
+    const char *name = strrchr(p, '/');
+    if (!name || name < p + 13) return 0;
+    char hp[512], disc[96];
+    host_path(hp, sizeof hp, p);
+    if (access(hp, F_OK) == 0) return 0;
+    snprintf(disc, sizeof disc, "/PSP_GAME/INSDIR%s", name);
+    return iso_lookup(disc, e) == 0 && !e->is_dir;
+}
+
 static int32_t do_open(uint32_t path_ptr, uint32_t flags) {
     char tmp[512];
     int dev;
@@ -358,6 +372,15 @@ static int32_t do_open(uint32_t path_ptr, uint32_t flags) {
         g_files[fd].lba = e.lba;
         g_files[fd].size = e.size;
         HLOG("  open %s -> fd %d (lba %x size %x)\n", (char *)host(path_ptr), fd, e.lba, e.size);
+        return fd;
+    }
+    IsoEntry ie;
+    if (dev == DEV_MS && !(flags & PSP_O_WRONLY) && install_redirect(p, &ie)) {
+        int fd = fd_alloc();
+        g_files[fd].is_iso = 1;
+        g_files[fd].lba = ie.lba;
+        g_files[fd].size = ie.size;
+        fprintf(stderr, "io: %s <- disc INSDIR\n", (char *)host(path_ptr));
         return fd;
     }
     if (dev == DEV_MS) {
@@ -874,6 +897,12 @@ void sceIoGetstat(Ctx *c) {
         IsoEntry e;
         if (iso_lookup(p, &e)) { RET(SCE_ERROR_ERRNO_ENOENT); return; }
         write_stat(ARG(1), e.is_dir, e.size, e.lba);
+        RET(0);
+        return;
+    }
+    IsoEntry ie;
+    if (dev == DEV_MS && install_redirect(p, &ie)) {
+        write_stat(ARG(1), 0, ie.size, ie.lba);
         RET(0);
         return;
     }

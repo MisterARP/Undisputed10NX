@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <sys/stat.h>
 #include "hle.h"
 #include "../gpu/gpu.h"
 
@@ -198,10 +199,27 @@ void sceGeContinue(Ctx *c) { RET(0); }
 void sceGeBreak(Ctx *c) { RET(0); }
 
 // ---------------------------------------------------------------- utility
-// Game data install (the disc's INSDIR/INSTALL0.PPK cache on the memory stick): reported as done at
-// once; the game then reads from the disc, which on the Switch is as fast.
+// Game data install (the disc's INSDIR/INSTALL0.PPK cache on the memory stick): the install folder is
+// made at once and reported as done (result 0, progress 100). Its INSTALL0.PPK is not copied: io.c serves
+// a missing file of an install folder from the disc's INSDIR, which on the Switch is as fast.
 static int g_install_status;  // 0 none, 1 init, 2 visible, 3 quit, 4 finished
-void sceUtilityGamedataInstallInitStart(Ctx *c) { g_install_status = 1; RET(0); }
+void sceUtilityGamedataInstallInitStart(Ctx *c) {
+    uint32_t p = ARG(0);
+    char game[14] = {0}, data[21] = {0}, dir[96];
+    memcpy(game, host(p + 0x34), 13);
+    memcpy(data, host(p + 0x44), 20);
+    mkdir("ms0/PSP", 0755);
+    mkdir("ms0/PSP/SAVEDATA", 0755);
+    snprintf(dir, sizeof dir, "ms0/PSP/SAVEDATA/%s%s", game, data);
+    mkdir(dir, 0755);
+    mem_w32(p + 0x1C, 0);    // result
+    mem_w32(p + 0x560, 100);  // progress
+    mem_w32(p + 0x564, 0);    // remaining size
+    mem_w32(p + 0x568, 0);
+    fprintf(stderr, "gamedata install: %s -> %s\n", game, dir);
+    g_install_status = 1;
+    RET(0);
+}
 void sceUtilityGamedataInstallUpdate(Ctx *c) { if (g_install_status == 2) g_install_status = 3; RET(0); }
 void sceUtilityGamedataInstallShutdownStart(Ctx *c) { g_install_status = 4; RET(0); }
 void sceUtilityGamedataInstallGetStatus(Ctx *c) {
