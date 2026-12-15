@@ -1397,6 +1397,7 @@ typedef struct {
     int blend, bl_src, bl_dst, bl_eq;
     uint32_t fix_a, fix_b, write_mask;
     int through;
+    int st_en, st_func, st_ref, st_mask, st_fail, st_zfail, st_zpass;
 } PixState;
 
 static void pix_state(PixState *p, int through) {
@@ -1425,6 +1426,13 @@ static void pix_state(PixState *p, int through) {
     p->fix_a = R(GE_BLENDFIXEDA);
     p->fix_b = R(GE_BLENDFIXEDB);
     p->write_mask = (R(GE_MASKRGB) & 0xFFFFFF) | (R(GE_MASKALPHA) & 0xFF) << 24;
+    p->st_en = R(GE_STENCILTESTENABLE) & 1;
+    p->st_func = (int)(R(GE_STENCILTEST) & 7);
+    p->st_ref = (int)(R(GE_STENCILTEST) >> 8 & 0xFF);
+    p->st_mask = (int)(R(GE_STENCILTEST) >> 16 & 0xFF);
+    p->st_fail = (int)(R(GE_STENCILOP) & 7);
+    p->st_zfail = (int)(R(GE_STENCILOP) >> 8 & 7);
+    p->st_zpass = (int)(R(GE_STENCILOP) >> 16 & 7);
 }
 
 static inline __attribute__((always_inline)) int cmp(int func, int a, int b) {
@@ -1998,6 +2006,10 @@ static void glr_begin(const PixState *ps, int cull_en, int cull_cw) {
     g.cull_en = (uint8_t)(!ps->clear && cull_en);
     g.cull_cw = (uint8_t)cull_cw;
     g.fix_a = ps->fix_a; g.fix_b = ps->fix_b; g.write_mask = ps->write_mask;
+    if (ps->st_en && !ps->clear) {
+        g.st_en = 1; g.st_func = (uint8_t)ps->st_func; g.st_ref = (uint8_t)ps->st_ref; g.st_mask = (uint8_t)ps->st_mask;
+        g.st_fail = (uint8_t)ps->st_fail; g.st_zfail = (uint8_t)ps->st_zfail; g.st_zpass = (uint8_t)ps->st_zpass;
+    }
     if (g_glr_have_last && !memcmp(&g, &g_glr_last, sizeof g)) return;
     g_glr_last = g;
     g_glr_have_last = 1;

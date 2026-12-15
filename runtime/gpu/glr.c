@@ -1050,17 +1050,20 @@ static Fbo *fbo_get(uint32_t fb) {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glGenRenderbuffers(1, &f->depth);
     glBindRenderbuffer(GL_RENDERBUFFER, f->depth);
-    glRenderbufferStorage(GL_RENDERBUFFER, g_earlyz ? GL_DEPTH_COMPONENT16 : GL_DEPTH_COMPONENT24, size, size);  // F2.7: 16 bits like the GE
+    // UndisputedNX: depth + stencil (UFC clips its menu text and panels with the stencil)
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, size, size);
     glGenFramebuffers(1, &f->fbo);
     glBindFramebuffer(GL_FRAMEBUFFER, f->fbo);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, f->color, 0);
-    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, f->depth);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, f->depth);
     glDisable(GL_SCISSOR_TEST);
     glClearColor(0, 0, 0, 0);
     glClearDepthf(0);
     glColorMask(1, 1, 1, 1);
     glDepthMask(1);
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    glClearStencil(0);
+    glStencilMask(0xFF);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
     return f;
 }
 
@@ -1110,6 +1113,7 @@ static struct {
     GLuint fbo, tex, sampler;
     int scissor[4], depth_test, depth_func, depth_mask, blend, bsrc, bdst, beq, cmask, cull_en, cull_cw;
     uint32_t blend_color;
+    int st_key, st_wmask;  // packed stencil state last applied (-1: unknown)
     int pipe_valid, cur_prog, cur_vao, clip_on;  // clip_on: F2.7 GL_CLIP_DISTANCE0 (TnL programs only)
     FsCache u[6];
 } S;
@@ -1153,6 +1157,33 @@ static GLuint fbo_sample_tex(uint32_t fb, const Fbo *target) {
     return 0;
 }
 
+static int s_clear_alpha;  // alpha of the clear rectangle being drawn: the stencil value it writes
+
+static void apply_stencil(const GlrState *st, int clear) {
+    static const GLenum ops[8] = {GL_KEEP, GL_ZERO, GL_REPLACE, GL_INVERT, GL_INCR, GL_DECR, GL_KEEP, GL_KEEP};
+    int has_alpha = (st->fb_fmt & 3) != 0;  // 565 has no stencil
+    int key;
+    if (clear) key = (has_alpha && st->clear_alpha) ? (1 << 30 | (s_clear_alpha & 0xFF)) : 0;
+    else if (st->st_en && has_alpha)
+        key = 2 << 28 | st->st_func << 24 | st->st_ref << 16 | st->st_mask << 8 | st->st_fail << 6 | st->st_zfail << 3 |
+              st->st_zpass;
+    else key = 0;
+    int wmask = clear ? 0xFF : (int)(~(st->write_mask >> 24) & 0xFF);
+    if (S.pipe_valid && S.st_key == key && S.st_wmask == wmask) return;
+    S.st_key = key;
+    S.st_wmask = wmask;
+    if (!key) { glDisable(GL_STENCIL_TEST); return; }
+    glEnable(GL_STENCIL_TEST);
+    glStencilMask((GLuint)wmask);
+    if (clear) {
+        glStencilFunc(GL_ALWAYS, s_clear_alpha & 0xFF, 0xFF);
+        glStencilOp(GL_REPLACE, GL_REPLACE, GL_REPLACE);
+    } else {
+        glStencilFunc(k_zfunc[st->st_func & 7], st->st_ref, st->st_mask);
+        glStencilOp(ops[st->st_fail & 7], ops[st->st_zfail & 7], ops[st->st_zpass & 7]);
+    }
+}
+
 static int apply(const GlrState *st, int base_pidx) {
     int atest = !st->clear && st->alpha_test;
     int pidx = (g_fs_split && atest) ? (base_pidx + 3) : base_pidx;
@@ -1187,6 +1218,7 @@ static int apply(const GlrState *st, int base_pidx) {
         memcpy(S.scissor, sc, sizeof sc);
     }
     int clear = st->clear;
+    apply_stencil(st, clear);
     int cull_en = !clear && st->cull_en;
     if (!S.pipe_valid || S.cull_en != cull_en) {
         if (cull_en) glEnable(GL_CULL_FACE);
@@ -2052,6 +2084,7 @@ void glr_execute(void) {
         case CMD_DRAW: {
             DrawHdr *d = p;
             if (st) {
+                if (st->clear && d->n) s_clear_alpha = ((const GlrVtx *)(d + 1))[d->n - 1].c[3];
                 apply(st, 0);
                 if (S.cur_vao != 0) {
                     glBindVertexArray(g_vao);
@@ -2196,6 +2229,8 @@ void glr_execute(void) {
             glDisable(GL_CULL_FACE);
             glDisable(GL_DEPTH_TEST);
             glDisable(GL_BLEND);
+            glDisable(GL_STENCIL_TEST);
+            S.st_key = -1;
             glColorMask(1, 1, 1, 1);
             glUseProgram(g_present_prog);
             glBindSampler(0, 0);

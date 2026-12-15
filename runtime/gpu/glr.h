@@ -26,6 +26,7 @@ typedef struct {
   uint8_t blend, bl_src, bl_dst, bl_eq;
   uint8_t clear, clear_color, clear_alpha, clear_depth;
   uint8_t cull_en, cull_cw;
+  uint8_t st_en, st_func, st_ref, st_mask, st_fail, st_zfail, st_zpass;  // stencil (the PSP keeps it in fb alpha)
   uint32_t env, fix_a, fix_b, write_mask;
   uint32_t tex_fb;    // F2.9: nonzero = sample this framebuffer's FBO (render to texture), not tex_serial
   float tex_rect[4];  // texture window inside that FBO (normalized): scale u, v, offset u, v
