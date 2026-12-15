@@ -20,6 +20,7 @@ static void avc_init(void) {
     const AVCodec *codec = avcodec_find_decoder(AV_CODEC_ID_H264);
     g_avc.ctx = avcodec_alloc_context3(codec);
     g_avc.ctx->thread_count = 1;
+    g_avc.ctx->flags &= ~AV_CODEC_FLAG_OUTPUT_CORRUPT;  // no half-decoded pictures (lines at a movie's start)
     avcodec_open2(g_avc.ctx, codec, NULL);
     g_avc.parser = av_parser_init(AV_CODEC_ID_H264);
     g_avc.pkt = av_packet_alloc();
@@ -70,6 +71,11 @@ int avc_decode(uint32_t dst, int stride, int mode) {
     if (avcodec_send_packet(g_avc.ctx, g_avc.pkt) < 0) return 0;
     if (avcodec_receive_frame(g_avc.ctx, g_avc.frame) < 0) return 0;
     AVFrame *f = g_avc.frame;
+#ifdef AV_FRAME_FLAG_CORRUPT
+    if ((f->flags & AV_FRAME_FLAG_CORRUPT) || f->decode_error_flags) return 0;  // keep the previous picture
+#else
+    if (f->decode_error_flags) return 0;
+#endif
     int w = f->width < stride ? f->width : stride, h = f->height > 272 ? 272 : f->height;
     uint32_t bpp = (mode == 3) ? 4u : 2u;
     for (int y = 0; y < h; y++) {
