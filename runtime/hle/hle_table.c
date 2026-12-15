@@ -280,6 +280,7 @@ void sceNetAdhocctlDisconnect(Ctx *c);
 void sceNetAdhocMatchingStop(Ctx *c);
 void sceNetAdhocMatchingDelete(Ctx *c);
 void sceNetAdhocMatchingSetHelloOpt(Ctx *c);
+void sceNetAdhocMatchingGetPoolMaxAlloc(Ctx *c);
 void sceNetAdhocctlConnect(Ctx *c);
 void sceNetAdhocctlCreate(Ctx *c);
 void sceNetAdhocctlJoin(Ctx *c);
@@ -367,6 +368,7 @@ const HleEntry g_hle_table[] = {
     {"sceNetAdhocMatchingStop", sceNetAdhocMatchingStop},
     {"sceNetAdhocMatchingDelete", sceNetAdhocMatchingDelete},
     {"sceNetAdhocMatchingSetHelloOpt", sceNetAdhocMatchingSetHelloOpt},
+    {"sceNetAdhocMatchingGetPoolMaxAlloc", sceNetAdhocMatchingGetPoolMaxAlloc},
     {"sceNetAdhocctlConnect", sceNetAdhocctlConnect},
     {"sceNetAdhocctlCreate", sceNetAdhocctlCreate},
     {"sceNetAdhocctlJoin", sceNetAdhocctlJoin},

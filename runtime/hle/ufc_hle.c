@@ -281,4 +281,21 @@ NET_UNAVAILABLE(sceNetAdhocPtpSend) NET_UNAVAILABLE(sceNetAdhocPtpRecv) NET_UNAV
 NET_UNAVAILABLE(sceNetAdhocPtpClose) NET_UNAVAILABLE(sceNetAdhocPollSocket) NET_UNAVAILABLE(sceNetAdhocGetPdpStat)
 NET_UNAVAILABLE(sceNetAdhocMatchingCreate) NET_UNAVAILABLE(sceNetAdhocMatchingStart)
 NET_UNAVAILABLE(sceNetAdhocMatchingSelectTarget)
-NET_UNAVAILABLE(sceNetEtherNtostr) NET_UNAVAILABLE(sceNetEtherStrton)
+void sceNetAdhocMatchingGetPoolMaxAlloc(Ctx *c) { if (ARG(0)) mem_w32(ARG(0), 0); RET(0); }
+// (mac*, char*): "xx:xx:xx:xx:xx:xx"
+void sceNetEtherNtostr(Ctx *c) {
+    char b[18];
+    const uint8_t *m = host(ARG(0));
+    snprintf(b, sizeof b, "%02x:%02x:%02x:%02x:%02x:%02x", m[0], m[1], m[2], m[3], m[4], m[5]);
+    memcpy(host(ARG(1)), b, 18);
+    RET(0);
+}
+// (char*, mac*)
+void sceNetEtherStrton(Ctx *c) {
+    const char *s = (const char *)host(ARG(0));
+    for (int k = 0; k < 6; k++) {
+        mem_w8(ARG(1) + (uint32_t)k, (uint8_t)strtoul(s, (char **)&s, 16));
+        if (*s == ':') s++;
+    }
+    RET(0);
+}

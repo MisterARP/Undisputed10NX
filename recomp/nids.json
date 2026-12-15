@@ -278,6 +278,7 @@
   "0x7945ECDA": "sceNetAdhocMatchingTerm",
   "0x93EF3843": "sceNetAdhocMatchingStart",
   "0xB58E61B7": "sceNetAdhocMatchingSetHelloOpt",
+  "0x40F8F435": "sceNetAdhocMatchingGetPoolMaxAlloc",
   "0xCA5EDA6F": "sceNetAdhocMatchingCreate",
   "0xEA3C6108": "sceNetAdhocMatchingCancelTarget",
   "0xF16EAF4F": "sceNetAdhocMatchingDelete"
