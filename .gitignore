@@ -16,3 +16,5 @@ build/
 game/
 generated/
 __pycache__/
+tools/webtc/work/
+tools/webtc/out/
