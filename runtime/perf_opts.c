@@ -13,14 +13,14 @@ typedef struct {
 } OptMeta;
 
 static const OptMeta k_meta[OPT_COUNT] = {
-    {"TKDR_OPT_IO_UNBLOCK",        "IO",   "1. I/O sin bloquear audio/video (W_IO)",           1},
-    {"TKDR_OPT_T5_BUDGET",         "T5B",  "2. T5 carga <=3ms/f + borrado dif. + bg batches",  1},
+    {"TKDR_OPT_IO_UNBLOCK",        "IO",   "1. Non-blocking I/O for audio/video (W_IO)",       1},
+    {"TKDR_OPT_T5_BUDGET",         "T5B",  "2. T5 load <=3ms/f + deferred delete + bg batches",  1},
     {"TKDR_OPT_T5_SAMPLERS",       "T5S",  "3. T5 Sampler Objects + DepthMask cache",          1},
-    {"TKDR_OPT_TEX_UPLOAD_CAP",    "TXC",  "4. Tope subida HD/frame (<=4 tex / 2MB)",          1},
-    {"TKDR_OPT_TEX_PRELOAD_PAUSE", "TXP",  "5. Pausa precarga HD en I/O y combate 3D",         1},
+    {"TKDR_OPT_TEX_UPLOAD_CAP",    "TXC",  "4. HD upload cap per frame (<=4 tex / 2MB)",       1},
+    {"TKDR_OPT_TEX_PRELOAD_PAUSE", "TXP",  "5. Pause HD preload during I/O and 3D fights",     1},
     {"TKDR_OPT_FBO_SNAP_CACHE",    "FBO",  "6. FBO snapshot cache (blur/flash f,f+2)",         1},
-    {"TKDR_OPT_GLR_FAST_EXEC",     "GLR",  "7. GLR sin pass0, 2 UBOs y pass2 compacto",        1},
-    {"TKDR_OPT_GLR_HEAP_CAP",      "HEAP", "8. Recorte cmdbuf GLR >8MB (proteger heap)",       1},
+    {"TKDR_OPT_GLR_FAST_EXEC",     "GLR",  "7. GLR without pass0, 2 UBOs and compact pass2",  1},
+    {"TKDR_OPT_GLR_HEAP_CAP",      "HEAP", "8. Trim GLR cmdbuf >8MB (protect heap)",          1},
 };
 
 static volatile int g_vals[OPT_COUNT] = {1, 1, 1, 1, 1, 1, 1, 1};

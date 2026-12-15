@@ -1,4 +1,4 @@
-# Compilador del instalador web: clang + lld (AArch64) en WebAssembly. No usa nada del juego.
+# Web installer compiler: clang + lld (AArch64) in WebAssembly. Uses nothing from the game.
 name: webtc
 on:
   workflow_dispatch:

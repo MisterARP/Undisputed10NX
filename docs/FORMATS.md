@@ -1,50 +1,50 @@
-# Formatos y análisis de ULES01410
+# ULES01410 formats and analysis
 
-Observaciones hechas sobre una copia propia del juego. Aquí solo hay estructuras y direcciones, nunca datos del juego.
+Observations made on a personal copy of the game. Only structures and addresses are documented here, never game data.
 
-## Disco
+## Disc
 
 ```text
-PSP_GAME/SYSDIR/EBOOT.BIN        ejecutable cifrado (~PSP, tag D91613F0, tipo 2)
-PSP_GAME/USRDIR/DAT/data.ppk     7489 entradas, ~740 MB
+PSP_GAME/SYSDIR/EBOOT.BIN        encrypted executable (~PSP, tag D91613F0, type 2)
+PSP_GAME/USRDIR/DAT/data.ppk     7489 entries, ~740 MB
 PSP_GAME/USRDIR/DAT/game_psp_mpc.ppk, prestartup.ppk
-PSP_GAME/USRDIR/DAT/overlay/*.bin  overlays de código (MWo3)
-PSP_GAME/USRDIR/DAT/movie/*.pmf  vídeos PSMF (98)
+PSP_GAME/USRDIR/DAT/overlay/*.bin  code overlays (MWo3)
+PSP_GAME/USRDIR/DAT/movie/*.pmf  PSMF videos (98)
 ```
 
-## EBOOT descifrado
+## Decrypted EBOOT
 
-- ELF ejecutable **no reubicable** (`ET_EXEC`), base y entrada `0x08868000`, módulo `mainPSP`.
-- `.text` 0x3C8DE8 bytes (~1 millón de instrucciones), `.data` 0xAD640, sin símbolos.
-- 243 importaciones: IoFileMgr, ThreadMan, sceGe_user, sceDisplay, sceCtrl, sceAudio, sceAtrac3plus, sceSasCore,
+- **Non-relocatable** executable ELF (`ET_EXEC`), base and entry point `0x08868000`, module `mainPSP`.
+- `.text` 0x3C8DE8 bytes (~1 million instructions), `.data` 0xAD640, no symbols.
+- 243 imports: IoFileMgr, ThreadMan, sceGe_user, sceDisplay, sceCtrl, sceAudio, sceAtrac3plus, sceSasCore,
   sceMpeg, sceUtility, sceNetAdhoc*, sceLibFont, scePower, sceRtc, sceUmdUser…
-- `psp_analyze` (PSPRecomp): 21 810 funciones, 191 146 bloques, 4 301 llamadas indirectas.
+- `psp_analyze` (PSPRecomp): 21,810 functions, 191,146 blocks, 4,301 indirect calls.
 
-## Overlays MWo3
+## MWo3 overlays
 
-Seis overlays comparten la región `0x08D75A80` (GameCore y MenuCore, de 0x80 bytes, van en `0x08D75A00`).
-Las secciones del ELF (`Adhoc.bin`, `TopMenu.bin`, `InGame1P.bin`, `CafCareer.bin` y sus `.rel*`) indican que el
-enlazador los conoce.
+Six overlays share the region at `0x08D75A80` (GameCore and MenuCore, 0x80 bytes each, go at `0x08D75A00`).
+The ELF sections (`Adhoc.bin`, `TopMenu.bin`, `InGame1P.bin`, `CafCareer.bin` and their `.rel*`) show that the
+linker knows about them.
 
-El juego carga el archivo entero (cabecera incluida) en su dirección de carga y deja el bss detrás. El código
-empieza en `carga + 0x40`. Cabecera (0x40 bytes, little-endian):
+The game loads the whole file (header included) at its load address and leaves the bss after it. Code
+starts at `load + 0x40`. Header (0x40 bytes, little-endian):
 
-| Offset | Campo |
+| Offset | Field |
 |---|---|
 | 0x00 | magic `MWo3` |
 | 0x04 | id |
-| 0x08 | dirección de carga |
-| 0x0C | tamaño de text |
-| 0x10 | tamaño de data |
-| 0x14 | tamaño de bss |
-| 0x18 | tabla de constructores (en la parte de datos) |
-| 0x1C | tabla de destructores |
-| 0x20 | nombre (ASCII) |
+| 0x08 | load address |
+| 0x0C | text size |
+| 0x10 | data size |
+| 0x14 | bss size |
+| 0x18 | constructor table (in the data part) |
+| 0x1C | destructor table |
+| 0x20 | name (ASCII) |
 
-Como comparten dirección, `tools/overlay_elf.py` envuelve cada uno en un ELF y el recompilador lo genera con su
-propio prefijo (`f_topmenu_<dir>`, `g_funcs_topmenu`). El runtime despacha según el overlay cargado.
+Since they share an address, `tools/overlay_elf.py` wraps each one in an ELF and the recompiler emits it with its
+own prefix (`f_topmenu_<addr>`, `g_funcs_topmenu`). The runtime dispatches based on the loaded overlay.
 
-| Overlay | id | text | data | bss | Funciones |
+| Overlay | id | text | data | bss | Functions |
 |---|---|---|---|---|---|
 | Adhoc | 3 | 0x66F2C | 0x2614 | 0x34000 | 5727 |
 | TopMenu | 4 | 0x42678 | 0x8F48 | 0xB80 | 3135 |
@@ -54,15 +54,15 @@ propio prefijo (`f_topmenu_<dir>`, `g_funcs_topmenu`). El runtime despacha segú
 ## PPK
 
 ```text
-0x00  u32 versión (1)
-0x04  u32 tamaño de cabecera (0x14)
-0x08  u32 número de entradas
+0x00  u32 version (1)
+0x04  u32 header size (0x14)
+0x08  u32 entry count
 0x0C  u32 ? (1)
-0x10  u32 sectores de la tabla
-0x800 tabla: N × { u32 sector_inicio, u32 tamaño, u32 hash_nombre }
+0x10  u32 table sectors
+0x800 table: N × { u32 start_sector, u32 size, u32 name_hash }
 ```
 
-Sector = 0x800 bytes. Los nombres no se guardan, solo su hash. `tools/ppk.py` extrae y clasifica por cabecera.
+Sector = 0x800 bytes. Names are not stored, only their hash. `tools/ppk.py` extracts and classifies by header.
 
-Contenido de `data.ppk`: 3198 RIFF/WAVE ATRAC3plus, 929 texturas GIM, 6 overlays MWo3, 166 `STAR`, 13 `WISB` y
-otros bloques de menús, animaciones y parámetros.
+Contents of `data.ppk`: 3198 ATRAC3plus RIFF/WAVE, 929 GIM textures, 6 MWo3 overlays, 166 `STAR`, 13 `WISB` and
+other menu, animation and parameter blocks.

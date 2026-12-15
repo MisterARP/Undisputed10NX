@@ -162,7 +162,7 @@ static int pad_fresh_on(void) {
     if (on < 0) {
         const char *e = getenv("TKDR_PAD_FRESH");
         on = !(e && e[0] == '0');
-        fprintf(stderr, "[nx] TKDR_PAD_FRESH=%d (mando leido cuando el juego refresca su pad)\n", on);
+        fprintf(stderr, "[nx] TKDR_PAD_FRESH=%d (controller read when the game refreshes its pad)\n", on);
     }
     return on;
 }
@@ -194,7 +194,7 @@ static void frame(void) {
     static uint32_t pixels[480 * 4 * 272 * 4];
 #ifdef __SWITCH__
     if (!tkdr_switch_pump()) {
-        fprintf(stderr, "[nx] salida limpia (Home/Applet)\n");
+        fprintf(stderr, "[nx] clean exit (Home/Applet)\n");
         exit(0);
     }
 #endif
@@ -203,7 +203,7 @@ static void frame(void) {
     while (SDL_PollEvent(&e)) {
         if (e.type == SDL_QUIT) {
 #ifdef __SWITCH__
-            fprintf(stderr, "[nx] salida limpia (SDL_QUIT)\n");
+            fprintf(stderr, "[nx] clean exit (SDL_QUIT)\n");
 #endif
             exit(0);
         }
@@ -224,7 +224,7 @@ static void frame(void) {
         }
         if (s_overlay_en && tkdr_switch_menu_toggle()) ui_set_open(!ui_menu_open());  // A5: settings overlay (right stick click, TKDR_OVERLAY=1)
         if (tkdr_switch_pad_exit_requested()) {
-            fprintf(stderr, "[nx] salida limpia solicitada (Plus+Minus)\n");
+            fprintf(stderr, "[nx] clean exit requested (Plus+Minus)\n");
             exit(0);
         }
         if (!getenv("INPUT")) {
@@ -441,7 +441,7 @@ stats:
             if (s && s != g_nx_last_mode_scale) {
                 void gpu_set_render_scale(int n);
                 gpu_set_render_scale(s);
-                fprintf(stderr, "[nx] escala por modo: %dx (escenario T5 %d)\n", s, t5);
+                fprintf(stderr, "[nx] per-mode scale: %dx (T5 stage %d)\n", s, t5);
                 g_nx_last_mode_scale = s;
             }
         }
@@ -611,7 +611,7 @@ void frontend_run(void) {
         if (s) {
             void gpu_set_render_scale(int n);
             gpu_set_render_scale(s);
-            fprintf(stderr, "[nx] escala inicial por modo: %dx\n", s);
+            fprintf(stderr, "[nx] initial per-mode scale: %dx\n", s);
             g_nx_last_mode_scale = s;
         }
     }
@@ -630,7 +630,7 @@ void frontend_run(void) {
     SDL_AudioSpec have;
     SDL_AudioDeviceID dev = SDL_OpenAudioDevice(NULL, 0, &want, &have, 0);
     if (dev) {
-        fprintf(stderr, "audio: dispositivo %d Hz, %u muestras por buffer (%.1f ms; pedido %d)\n", have.freq,
+        fprintf(stderr, "audio: device %d Hz, %u samples per buffer (%.1f ms; requested %d)\n", have.freq,
                 (unsigned)have.samples, have.samples * 1000.0 / (have.freq ? have.freq : 44100), sdl_samples);
         SDL_PauseAudioDevice(dev, 0);
     }

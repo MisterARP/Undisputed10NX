@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: MIT
-"""Extractor de archivos .ppk de UFC Undisputed 2010 (PSP).
+"""Extractor for UFC Undisputed 2010 (PSP) .ppk archives.
 
-Formato observado:
-  cabecera (0x14 bytes): version=1, tam_cabecera=0x14, num_entradas, ?, sectores_tabla
-  tabla en 0x800: num_entradas x {u32 sector_inicio, u32 tamano, u32 hash_nombre}
-  sector = 0x800 bytes. Los nombres no se guardan: solo su hash.
-Uso: python -I ppk_extract.py <archivo.ppk> <carpeta_salida> [--list]
+Observed format:
+  header (0x14 bytes): version=1, header_size=0x14, entry_count, ?, table_sectors
+  table at 0x800: entry_count x {u32 start_sector, u32 size, u32 name_hash}
+  sector = 0x800 bytes. Names are not stored: only their hash.
+Usage: python -I ppk.py <file.ppk> <output_folder> [--list]
 """
 import os
 import struct
@@ -52,7 +52,7 @@ def extract(src, out, list_only=False):
                 f.seek(off)
                 with open(os.path.join(out, f"{i:05d}_{h:08x}{ext}"), "wb") as o:
                     o.write(f.read(ln))
-    print(f"{src}: v{ver} entradas={count} tabla={tsec} sectores, fuera de rango={bad}")
+    print(f"{src}: v{ver} entries={count} table={tsec} sectors, out of range={bad}")
     for e, n in sorted(stats.items(), key=lambda x: -x[1])[:25]:
         print(f"  {e:10s} {n}")
 

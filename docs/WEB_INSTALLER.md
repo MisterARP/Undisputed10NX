@@ -1,29 +1,29 @@
-# Instalador web (GitHub Pages)
+# Web installer (GitHub Pages)
 
-Objetivo: una página alojada en GitHub Pages donde el jugador elige su ISO y recibe un `.zip` para la microSD.
-**Todo el trabajo se hace en su navegador.** Ni el repositorio ni la página contienen nada del juego, y nada del juego
-sale del equipo del jugador.
+Goal: a page hosted on GitHub Pages where the player picks their ISO and gets a `.zip` for the microSD card.
+**All the work happens in their browser.** Neither the repository nor the page contains anything from the game, and
+nothing from the game leaves the player's computer.
 
-## Etapas en el navegador
+## Stages in the browser
 
-| # | Etapa | Cómo |
+| # | Stage | How |
 |---|---|---|
-| 1 | Leer la ISO y comprobar `ULES01410` + hash del EBOOT | JS (File API, `crypto.subtle`) |
-| 2 | Descifrar el EBOOT | pspdecrypt (GPLv3) compilado a WebAssembly, en `installer/web/vendor/` con su licencia |
-| 3 | Traducir MIPS → C (EBOOT + 4 overlays) | `recomp/` en Python, ejecutado con Pyodide |
-| 4 | Compilar el C para AArch64 | clang en WebAssembly (`tools/webtc`, workflow `webtc`), un Web Worker por núcleo |
-| 5 | Enlazar con el runtime precompilado | lld en WebAssembly + `runtime-bundle` (libruntime.a, libnx, newlib, SDL2, Mesa; workflow `runtime`) |
-| 6 | ELF → NRO | `elf2nro` (switch-tools, ISC) en WebAssembly o JS |
-| 7 | Empaquetar | zip en streaming: `switch/undisputednx/{undisputednx.nro, image.bin, config.txt}` + ISO como `game.iso` |
+| 1 | Read the ISO and check `ULES01410` + EBOOT hash | JS (File API, `crypto.subtle`) |
+| 2 | Decrypt the EBOOT | pspdecrypt (GPLv3) compiled to WebAssembly, in `installer/web/vendor/` with its license |
+| 3 | Translate MIPS → C (EBOOT + 4 overlays) | `recomp/` in Python, run with Pyodide |
+| 4 | Compile the C for AArch64 | clang in WebAssembly (`tools/webtc`, `webtc` workflow), one Web Worker per core |
+| 5 | Link with the prebuilt runtime | lld in WebAssembly + `runtime-bundle` (libruntime.a, libnx, newlib, SDL2, Mesa; `runtime` workflow) |
+| 6 | ELF → NRO | `elf2nro` (switch-tools, ISC) in WebAssembly or JS |
+| 7 | Package | streaming zip: `switch/undisputednx/{undisputednx.nro, image.bin, config.txt}` + the ISO as `game.iso` |
 
-Lo que se publica en Pages es solo código abierto: la página, el compilador, el runtime y las librerías de Switch con
-sus licencias. Lo derivado del juego (EBOOT descifrado, C generado, `.nro`, `image.bin`) solo existe en memoria del
-navegador del jugador y en el zip que descarga.
+Only open-source code is published on Pages: the page, the compiler, the runtime and the Switch libraries with
+their licenses. Anything derived from the game (decrypted EBOOT, generated C, `.nro`, `image.bin`) only exists in the
+player's browser memory and in the zip they download.
 
-## Estado
+## Status
 
-- [ ] `webtc`: clang + lld AArch64 en WebAssembly (CI)
-- [ ] `runtime`: bundle precompilado del runtime y librerías (CI con devkitA64)
-- [ ] pspdecrypt y elf2nro en WebAssembly
-- [ ] Recompilador en Pyodide
-- [ ] Página: etapas, Web Workers, zip en streaming, despliegue en Pages
+- [ ] `webtc`: clang + lld for AArch64 in WebAssembly (CI)
+- [ ] `runtime`: prebuilt bundle of the runtime and libraries (CI with devkitA64)
+- [ ] pspdecrypt and elf2nro in WebAssembly
+- [ ] Recompiler in Pyodide
+- [ ] Page: stages, Web Workers, streaming zip, deployment to Pages

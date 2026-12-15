@@ -117,7 +117,7 @@ static void dump_io_state(char *buf, size_t cap, size_t *pos, uintptr_t far) {
     buf_append(buf, cap, pos, "Last HLE args: a0=%08X a1=%08X a2=%08X a3=%08X\n", a[0], a[1], a[2], a[3]);
     if (hle && g_mem && (!strcmp(hle, "sceIoRead") || !strcmp(hle, "sceIoReadAsync"))) {
         uintptr_t lo = (uintptr_t)g_mem + (a[1] & 0x1FFFFFFFu);
-        buf_append(buf, cap, pos, "  %s(fd=%u, buf=%08X [g_mem+0x%08X], size=0x%X) -> FAR dentro del bufer: %s\n",
+        buf_append(buf, cap, pos, "  %s(fd=%u, buf=%08X [g_mem+0x%08X], size=0x%X) -> FAR inside the buffer: %s\n",
                    hle, a[0], a[1], a[1] & 0x1FFFFFFFu, a[2], in_range(far, lo, a[2]));
     }
     uintptr_t dst = g_nx_io_dst;
@@ -126,12 +126,12 @@ static void dump_io_state(char *buf, size_t cap, size_t *pos, uintptr_t far) {
     if (dst) {
         uintptr_t base = (uintptr_t)g_mem;
         if (g_mem && dst >= base && dst - base < TKDR_GUEST_MEM_SIZE)
-            buf_append(buf, cap, pos, "ISO fread %s: dst=g_mem+0x%08X len=0x%X -> FAR dentro: %s\n",
-                       active ? "EN CURSO" : "(ultimo, terminado)", (uint32_t)(dst - base), len,
+            buf_append(buf, cap, pos, "ISO fread %s: dst=g_mem+0x%08X len=0x%X -> FAR inside: %s\n",
+                       active ? "IN PROGRESS" : "(last, finished)", (uint32_t)(dst - base), len,
                        in_range(far, dst, len));
         else
-            buf_append(buf, cap, pos, "ISO fread %s: dst=0x%012llX (fuera de g_mem) len=0x%X -> FAR dentro: %s\n",
-                       active ? "EN CURSO" : "(ultimo, terminado)", (unsigned long long)dst, len,
+            buf_append(buf, cap, pos, "ISO fread %s: dst=0x%012llX (outside g_mem) len=0x%X -> FAR inside: %s\n",
+                       active ? "IN PROGRESS" : "(last, finished)", (unsigned long long)dst, len,
                        in_range(far, dst, len));
     }
 }

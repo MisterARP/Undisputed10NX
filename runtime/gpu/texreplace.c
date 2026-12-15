@@ -471,7 +471,7 @@ static int preload_pick(void) {  // g_lock held: the next entry to preload, or -
             return (int)(e - g_entries);
         }
         if (g_preload_pass < 4) {
-            fprintf(stderr, "textures: precarga prioritaria (%s) terminada en %.1f s, %zu MB en memoria\n",
+            fprintf(stderr, "textures: priority preload (%s) finished in %.1f s, %zu MB in memory\n",
                     names[g_preload_pass], (now_ms() - g_preload_t0) / 1000, g_cache_bytes >> 20);
             g_preload_pass++;
             g_preload_next = 0;
@@ -481,7 +481,7 @@ static int preload_pick(void) {  // g_lock held: the next entry to preload, or -
     }
 done:
     g_preload_done = 1;
-    fprintf(stderr, "textures: precarga terminada en %.1f s, %zu MB en memoria (%d de %d entradas)\n",
+    fprintf(stderr, "textures: preload finished in %.1f s, %zu MB in memory (%d of %d entries)\n",
             (now_ms() - g_preload_t0) / 1000, g_cache_bytes >> 20, g_preload_next, g_nentries);
     return -1;
 }
@@ -897,7 +897,7 @@ void texrep_wait_ready(int max_ms) {
     pthread_mutex_unlock(&g_lock);
     double dt = now_ms() - t0;
     if (dt >= 1.0)
-        fprintf(stderr, "textures: espera inicial de indice %.0f ms (ready=%d)\n", dt,
+        fprintf(stderr, "textures: initial index wait %.0f ms (ready=%d)\n", dt,
                 __atomic_load_n(&g_ready, __ATOMIC_ACQUIRE));
 }
 
@@ -920,7 +920,7 @@ static void scan_pack(void) {
     dedupe_entries();
     g_enabled = g_nentries > 0;
     if (g_enabled)
-        fprintf(stderr, "textures: carga %s, cache %zu MB, indice en %.0f ms\n", g_async ? "asincrona" : "sincrona",
+        fprintf(stderr, "textures: %s loading, cache %zu MB, index in %.0f ms\n", g_async ? "async" : "sync",
                 g_cache_limit >> 20, now_ms() - t0);
     if (g_enabled || g_dump)
         fprintf(stderr, "textures: %d replacements in %s%s\n", g_nentries, g_dir, g_dump ? " (dumping)" : "");
@@ -954,7 +954,7 @@ void texrep_clut_loaded(uint32_t bytes) {
 // Movie frames are textures too; like PPSSPP, never dump or replace them.
 // B10: only while the movie plays (a frame written there in the last second) and only direct-colour textures:
 // once the menu's movie stops the heap is reused, and the character select's portraits (CLUT8) landed in its
-// old frame buffers, so they were never looked up (no HD, and no "sin sustituto" either). TEX_VIDEO_OLD=1: as before.
+// old frame buffers, so they were never looked up (no HD, and no "no replacement" either). TEX_VIDEO_OLD=1: as before.
 static struct { uint32_t lo, hi; double t; } g_video[8];
 static int g_nvideo;
 
@@ -1080,7 +1080,7 @@ int texrep_lookup(uint32_t addr, int fmt, int w, int h, uint32_t texbufwidth, ui
     if (!__atomic_load_n(&g_ready, __ATOMIC_ACQUIRE)) {  // A4: the pack is still being scanned
         static int early;  // B7b: such a texture stays original until the game decodes it again
         if (w >= 128 && h >= 128 && early++ < 16)
-            fprintf(stderr, "textures: %dx%d en %08x antes del indice (sin HD)\n", w, h, addr);
+            fprintf(stderr, "textures: %dx%d at %08x before the index (no HD)\n", w, h, addr);
         return 0;
     }
     static int stats = -1;  // tests (PC): TEX_STATS=1 logs the loader counters every 5 s
@@ -1095,7 +1095,7 @@ int texrep_lookup(uint32_t addr, int fmt, int w, int h, uint32_t texbufwidth, ui
     if (!g_enabled && !g_dump) return 0;
     if (is_video(addr, fmt)) {
         if (getenv("TEX_LOG") && w >= atoi(getenv("TEX_LOG")))  // tests
-            fprintf(stderr, "texlog %08x %dx%d fmt%d video (sin buscar)\n", addr, w, h, fmt);
+            fprintf(stderr, "texlog %08x %dx%d fmt%d video (not looked up)\n", addr, w, h, fmt);
         return 0;
     }
     uint64_t key = 0;
@@ -1149,7 +1149,7 @@ int texrep_lookup(uint32_t addr, int fmt, int w, int h, uint32_t texbufwidth, ui
                 }
                 char path[700];
                 snprintf(path, sizeof path, "textures/missing/%08x%08x%08x.png", 0u, (uint32_t)key, hash);
-                fprintf(stderr, "textures: sin sustituto %dx%d fmt%d %08x%s%s\n", w, h, fmt, addr,
+                fprintf(stderr, "textures: no replacement %dx%d fmt%d %08x%s%s\n", w, h, fmt, addr,
                         dump_missing ? " -> " : "", dump_missing ? path : "");
                 if (dump_missing) {
                     mkdir("textures/missing", 0755);

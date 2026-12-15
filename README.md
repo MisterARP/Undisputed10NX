@@ -1,86 +1,117 @@
 <h1 align=center>UndisputedNX</h1>
 
-<p align=center><b>UFC Undisputed 2010 (PSP) como homebrew nativo para Nintendo Switch.</b></p>
+<p align=center><b>UFC Undisputed 2010 (PSP) as native homebrew for Nintendo Switch.</b></p>
 
-No es un emulador. El código MIPS (Allegrex) del juego se **recompila estáticamente** a C y se compila para ARM64
-como un `.nro`, enlazado con un runtime HLE que sustituye al firmware, la GPU (GE), el audio y la E/S de la PSP.
+This is not an emulator. The game's MIPS (Allegrex) code is **statically recompiled** to C and built for ARM64
+as a `.nro`, linked against an HLE runtime that replaces the PSP's firmware, GPU (GE), audio and I/O.
 
 > [!IMPORTANT]
-> **Este repositorio no contiene nada del juego**: ni ISO, ni EBOOT, ni código generado a partir de él, ni texturas
-> o audio. Necesitas tu propia copia. El instalador construye el port en tu PC a partir de ella, y lo que construye
-> es solo para tu consola: no lo compartas.
+> **This repository contains nothing from the game**: no ISO, no EBOOT, no code generated from it, no textures
+> or audio. You need your own copy. The installer builds the port on your PC from it, and what it builds is
+> for your console only: do not share it.
 
-> [!WARNING]
-> **Estado: en desarrollo, todavía no jugable.** El instalador, la extracción y el análisis del ejecutable funcionan;
-> el runtime de Switch y el `.nro` están en construcción. Consulta [docs/ROADMAP.md](docs/ROADMAP.md).
+> [!NOTE]
+> **Status: playable, still in development.** Exhibition and Career mode (cutscenes and fights) run on a real
+> Switch with audio, at stock CPU/GPU/memory clocks (no overclock needed). See [Current status](#current-status)
+> and [docs/ROADMAP.md](docs/ROADMAP.md).
 
-## Edición soportada
+## Supported edition
 
-| Game ID | Edición | SHA-1 de la ISO |
+| Game ID | Edition | ISO SHA-1 |
 |---|---|---|
-| `ULES01410` | Europa (En, Fr, De, Es, It) v1.00 | `2b838e38279099c2a0fd0629563a089338b5bbb7` |
+| `ULES01410` | Europe (En, Fr, De, Es, It) v1.00 | `2b838e38279099c2a0fd0629563a089338b5bbb7` |
 
-UFC Undisputed 3 nunca salió para PSP: la única entrega de PSP es la 2010.
+UFC Undisputed 3 was never released for PSP: the only PSP entry is the 2010 one.
 
-## Instalación (instalador web)
+## Current status
 
-Necesitas Windows 10 u 11, Python 3.11 o superior, unos 4 GB libres y tu ISO.
+What works:
 
-1. Descarga este repositorio (botón **Code → Download ZIP**) y descomprímelo.
-2. Haz doble clic en **`Instalar UndisputedNX.bat`**. Se abre una página en tu navegador servida solo desde tu
-   propio PC (`127.0.0.1`).
-3. Pega la ruta de tu ISO y pulsa **Construir el port**. El instalador:
-   1. comprueba que la ISO es `ULES01410` y que el EBOOT es la versión soportada;
-   2. extrae el disco;
-   3. descifra el EBOOT con [pspdecrypt](https://github.com/John-K/pspdecrypt) (se descarga una vez y se
-      comprueba por SHA-256);
-   4. desempaqueta los archivos `.ppk`;
-   5. traduce el código MIPS a C;
-   6. compila `undisputednx.nro` con devkitA64;
-   7. deja la carpeta lista en `output/switch/undisputednx/`.
-4. Copia `output/switch` a la raíz de tu microSD.
+- Boot, main menu and intro videos with audio.
+- **Exhibition** fights, with no graphics or audio glitches.
+- **Career** mode: cutscenes and fights.
+- Saving and loading (Memory Stick savedata), tutorial.
+- 2× / 3× internal resolution (handheld / docked), Joy-Con and Pro Controller, two players.
 
-También puedes usarlo sin navegador: `python installer/install.py "ruta\a\tu.iso"`.
+Known issues:
 
-## En la Switch
+- Brief line artifacts in some cutscenes (fix being tested).
+- Overlapping text in the Career menu.
+- The "Use game data" option is not saved, so game data cannot be installed.
+- Create a Fighter freezes when you go back.
+- Some videos are cut short.
+- Performance still needs work; a deko3d renderer is planned.
 
-Requiere Atmosphère y hbmenu.
+## Installation (web installer)
+
+You need Windows 10 or 11, Python 3.11 or newer, [devkitPro](https://devkitpro.org) (with `switch-dev`,
+`switch-sdl2`, `switch-mesa` and `switch-ffmpeg`), about 4 GB of free space and your ISO.
+
+1. Download this repository (**Code → Download ZIP** button) and unzip it.
+2. Double-click **`Install UndisputedNX.bat`**. A page opens in your browser, served only from your
+   own PC (`127.0.0.1`).
+3. Paste the path to your ISO and click **Build the port**. The installer:
+   1. checks that the ISO is `ULES01410` and that the EBOOT is the supported version;
+   2. extracts the disc;
+   3. decrypts the EBOOT with [pspdecrypt](https://github.com/John-K/pspdecrypt) (downloaded once and
+      verified by SHA-256);
+   4. unpacks the `.ppk` archives;
+   5. translates the MIPS code to C;
+   6. builds `undisputednx.nro` with devkitA64;
+   7. leaves the folder ready in `output/switch/undisputednx/`.
+4. Copy `output/switch` to the root of your microSD card.
+
+You can also use it without a browser: `python installer/install.py "path\to\your.iso"`.
+
+## On the Switch
+
+Requires Atmosphère and hbmenu.
 
 ```text
 sdmc:/switch/undisputednx/
-├── undisputednx.nro   # compilado en tu PC
-├── game.iso           # tu ISO ULES01410
-├── config.txt         # ajustes
-├── ms0/PSP/SAVEDATA/  # partidas guardadas
-└── logs/              # registro de la sesión
+├── undisputednx.nro   # built on your PC
+├── game.iso           # your ULES01410 ISO
+├── config.txt         # settings
+├── ms0/PSP/SAVEDATA/  # save data
+└── logs/              # session log
 ```
 
-Ábrelo desde hbmenu en **modo aplicación** (mantén **R** al abrir cualquier juego instalado). En modo applet
-(desde el Álbum) no hay memoria suficiente.
+Launch it from hbmenu in **application mode** (hold **R** while opening any installed game). In applet mode
+(from the Album) there is not enough memory.
 
-## Estructura
+### Settings (`config.txt`)
+
+| Key | Default | Meaning |
+|---|---|---|
+| `render_scale_handheld` | `2` | internal resolution multiplier in handheld mode |
+| `render_scale_docked` | `3` | internal resolution multiplier when docked |
+| `show_fps` | `0` | `1` shows an FPS counter |
+| `language` | `es` | game language: `es`, `en`, `fr`, `de`, `it` |
+| `cpu_mhz` | `0` | CPU clock in MHz; `0` keeps the stock 1020 MHz (higher values overclock and use more battery) |
+
+## Layout
 
 ```text
-installer/   instalador web local (install.py + ui.html) y datos de la edición soportada
-tools/       herramientas de formatos del juego (ppk.py)
-recomp/      recompilador estático Allegrex → C
-runtime/     runtime HLE de PSP (hilos, E/S, GE → OpenGL ES, audio ATRAC3+/SAS)
-nx/          capa de Switch (libnx) y script de compilación del .nro
-docs/        formatos, análisis del ejecutable y hoja de ruta
+installer/   local installer (install.py + ui.html), browser installer (web/, in progress) and edition data
+tools/       game format tools (ppk.py)
+recomp/      Allegrex → C static recompiler
+runtime/     PSP HLE runtime (threads, I/O, GE → OpenGL ES, ATRAC3+/SAS audio)
+nx/          Switch layer (libnx), game-specific glue (nx/game) and .nro build script
+docs/        formats, executable analysis and roadmap
 ```
 
-## Créditos
+## Credits
 
-- [tkdr-nx](https://github.com/Erikssen04/tkdr-nx) (Erikssen) y [tkdr-recomp](https://github.com/gasparegas/tkdr-recomp)
-  (gasparegas): arquitectura del recompilador y del runtime de Switch en la que se basa este port (MIT).
-- [ben10-nx](https://github.com/LaLemniscata/ben10-nx) (LaLemniscata) y
-  [PES6-NX](https://gitlab.com/alexyt2021es/PES6-NX): referencia del instalador y de la distribución sin datos del juego.
-- [PSPRecomp](https://github.com/jessicanataliagta/PSPRecomp) y [psprecomp](https://github.com/sp00nznet/psprecomp).
-- [pspdecrypt](https://github.com/John-K/pspdecrypt) (GPLv3), descargado por el instalador, no incluido.
-- [PPSSPP](https://www.ppsspp.org), referencia de comportamiento del hardware de PSP.
+- [tkdr-nx](https://github.com/Erikssen04/tkdr-nx) (Erikssen) and [tkdr-recomp](https://github.com/gasparegas/tkdr-recomp)
+  (gasparegas): the recompiler and Switch runtime architecture this port is based on (MIT).
+- [ben10-nx](https://github.com/LaLemniscata/ben10-nx) (LaLemniscata) and
+  [PES6-NX](https://gitlab.com/alexyt2021es/PES6-NX): reference for the installer and for distributing without game data.
+- [PSPRecomp](https://github.com/jessicanataliagta/PSPRecomp) and [psprecomp](https://github.com/sp00nznet/psprecomp).
+- [pspdecrypt](https://github.com/John-K/pspdecrypt) (GPLv3), downloaded by the installer, not included.
+- [PPSSPP](https://www.ppsspp.org), reference for PSP hardware behavior.
 
-UFC Undisputed es una marca de sus respectivos propietarios. Este proyecto no está afiliado a ellos.
+UFC Undisputed is a trademark of its respective owners. This project is not affiliated with them.
 
-## Licencia
+## License
 
-Código de este repositorio: [MIT](LICENSE).
+Code in this repository: [MIT](LICENSE).

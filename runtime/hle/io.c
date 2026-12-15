@@ -423,8 +423,8 @@ int io_has_t5_bgm(void) {
         }
     }
     has = (found == total);
-    fprintf(stderr, "musica: pistas T5 en %s: %d/%d (%s)\n", dir ? dir : "music/t5", found, total,
-            has ? "completas" : "incompletas o ausentes: STAGE BGM oculto");
+    fprintf(stderr, "music: T5 tracks in %s: %d/%d (%s)\n", dir ? dir : "music/t5", found, total,
+            has ? "complete" : "incomplete or missing: STAGE BGM hidden");
     return has;
 }
 
@@ -485,14 +485,14 @@ static int bgm_take(OpenFile *f, uint64_t abs) {
         FILE *m = fopen(path, "rb");
         if (!m) {
             static int warned;
-            if (!warned++) fprintf(stderr, "musica: falta %s (nx/tools/t5music/convert.sh): la de TDR\n", path);
+            if (!warned++) fprintf(stderr, "music: missing %s (nx/tools/t5music/convert.sh): using TDR's\n", path);
             return 0;
         }
         fseek(m, 0, SEEK_END);
         f->bgm_len = (uint64_t)ftell(m);
         f->bgm = m;
         f->bgm_base = abs;
-        fprintf(stderr, "musica: pista de T5 %s (%llu KB)\n", path, (unsigned long long)(f->bgm_len >> 10));
+        fprintf(stderr, "music: T5 track %s (%llu KB)\n", path, (unsigned long long)(f->bgm_len >> 10));
         return 1;
     }
     return 0;
@@ -575,7 +575,7 @@ void io_t5_mho_select(int tdr) {
     asked = tdr;
     if (g_mho_tdr >= 0) {
         memcpy(host(g_mho_ent), g_mho_ent_orig, sizeof g_mho_ent_orig);
-        fprintf(stderr, "muros: tabla del escenario TDR %d restaurada\n", g_mho_tdr);
+        fprintf(stderr, "walls: TDR stage %d table restored\n", g_mho_tdr);
     }
     g_mho_tdr = -1;
     if (tdr < 16 || tdr > 35 || !tkp1_lba()) return;
@@ -594,7 +594,7 @@ void io_t5_mho_select(int tdr) {
         }
     }
     if (!m) {
-        fprintf(stderr, "muros: sin tdr_%02d.pak/.sha: los muros del escenario TDR\n", tdr);
+        fprintf(stderr, "walls: no tdr_%02d.pak/.sha: using the TDR stage walls\n", tdr);
         return;
     }
     uint8_t sha[20];
@@ -604,7 +604,7 @@ void io_t5_mho_select(int tdr) {
     uint32_t len = (uint32_t)ftell(m);
     fclose(m);
     if (got != sizeof sha || !len) {
-        fprintf(stderr, "muros: tdr_%02d.sha o .pak no valido: los muros del escenario TDR\n", tdr);
+        fprintf(stderr, "walls: invalid tdr_%02d.sha or .pak: using the TDR stage walls\n", tdr);
         return;
     }
     g_mho_ent = TKP_FILE_TABLE + 40u * (uint32_t)(2699 + 4 * (tdr - 16));
@@ -614,7 +614,7 @@ void io_t5_mho_select(int tdr) {
     mem_w32(g_mho_ent + 4, len);
     memcpy(host(g_mho_ent + 8), sha, sizeof sha);
     g_mho_tdr = tdr;
-    fprintf(stderr, "muros: escenario TDR %d con el MHO de T5 (%s; tabla %u -> %u B y su SHA-1)\n", tdr, g_mho_path,
+    fprintf(stderr, "walls: TDR stage %d with the T5 MHO (%s; table %u -> %u B and its SHA-1)\n", tdr, g_mho_path,
             osz, len);
 }
 
@@ -628,7 +628,7 @@ static void mho_take(OpenFile *f, uint64_t abs) {
     f->bgm_len = (uint64_t)ftell(m);
     f->bgm = m;
     f->bgm_base = abs;
-    fprintf(stderr, "muros: pack del escenario TDR %d servido desde %s\n", g_mho_tdr, g_mho_path);
+    fprintf(stderr, "walls: TDR stage %d pack served from %s\n", g_mho_tdr, g_mho_path);
 }
 
 // claude-s2 E21b research (TKDR_PACKLOG=1): log the guest buffer of every TDR stage pack read (16..39), so the read
@@ -641,7 +641,7 @@ static void packlog(uint64_t abs, uint32_t buf, uint32_t n) {
     for (int s = 16; s <= 39; s++) {
         uint32_t ent = TKP_FILE_TABLE + 40u * (uint32_t)(2699 + 4 * (s - 16));
         if (((uint64_t)tkp1_lba() + mem_r32(ent)) * SECTOR == abs && (g_packlog_buf = buf, ++g_packlog_seq))
-            fprintf(stderr, "packlog: pack del escenario TDR %d -> buf %08X, %u B (tabla %u B)\n", s, buf, n,
+            fprintf(stderr, "packlog: TDR stage %d pack -> buf %08X, %u B (table %u B)\n", s, buf, n,
                     mem_r32(ent + 4));
     }
 }

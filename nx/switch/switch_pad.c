@@ -220,7 +220,7 @@ void tkdr_switch_pad_assign2(void) {
     arg.hdr.player_count_min = 2;
     arg.hdr.player_count_max = 2;
     Result rc = hidLaShowControllerSupportForSystem(NULL, &arg, false);
-    fprintf(stderr, "[nx] applet de mandos (2 jugadores) rc=0x%X\n", (unsigned)rc);
+    fprintf(stderr, "[nx] controller applet (2 players) rc=0x%X\n", (unsigned)rc);
 }
 
 uint32_t tkdr_switch_nav_buttons(void) {

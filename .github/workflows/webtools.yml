@@ -1,4 +1,4 @@
-# prxdecrypt.wasm y elf2nro.wasm para el instalador web. No usa nada del juego.
+# prxdecrypt.wasm and elf2nro.wasm for the web installer. Uses nothing from the game.
 name: webtools
 on:
   workflow_dispatch:

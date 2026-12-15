@@ -1,4 +1,4 @@
 {
-  "_comment": "Funciones del EBOOT de ULES01410 que el runtime puede sustituir (ver emit.py, _load_hooks).",
+  "_comment": "ULES01410 EBOOT functions the runtime can replace (see emit.py, _load_hooks).",
   "hooks": []
 }

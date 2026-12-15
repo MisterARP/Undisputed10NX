@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<title>UndisputedNX · Instalador</title>
+<title>UndisputedNX · Installer</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   :root { color-scheme: light dark; --accent: #d32f2f; }
@@ -21,36 +21,36 @@
 </head>
 <body>
 <h1>UndisputedNX</h1>
-<p class="sub">UFC Undisputed 2010 (PSP) nativo en Nintendo Switch</p>
+<p class="sub">UFC Undisputed 2010 (PSP) running natively on Nintendo Switch</p>
 
-<p>Elige <b>tu propia ISO</b> de <b>UFC Undisputed 2010, edición europea (ULES01410)</b>. Este navegador descifra el
-juego, traduce su código a C y lo compila para la Switch. <b>Tu ISO no se sube a ningún sitio</b>: todo ocurre en tu
-equipo. El resultado contiene código del juego, así que es solo para tu consola.</p>
+<p>Choose <b>your own ISO</b> of <b>UFC Undisputed 2010, European edition (ULES01410)</b>. This browser decrypts the
+game, translates its code to C and compiles it for the Switch. <b>Your ISO is not uploaded anywhere</b>: everything happens on your
+computer. The result contains game code, so it is for your console only.</p>
 
 <div class="box">
   <input id="iso" type="file" accept=".iso">
-  <br><button id="go">Construir el port</button>
+  <br><button id="go">Build the port</button>
 </div>
 
 <ol>
-  <li data-s="check">Comprobar la ISO<small></small></li>
-  <li data-s="decrypt">Descifrar el ejecutable<small></small></li>
-  <li data-s="recompile">Traducir el código MIPS a C<small></small></li>
-  <li data-s="compile">Compilar para la Switch (lo más largo)<small></small></li>
-  <li data-s="link">Enlazar y crear undisputednx.nro<small></small></li>
-  <li data-s="package">Crear el zip para la microSD<small></small></li>
+  <li data-s="check">Check the ISO<small></small></li>
+  <li data-s="decrypt">Decrypt the executable<small></small></li>
+  <li data-s="recompile">Translate the MIPS code to C<small></small></li>
+  <li data-s="compile">Compile for the Switch (the longest step)<small></small></li>
+  <li data-s="link">Link and create undisputednx.nro<small></small></li>
+  <li data-s="package">Create the zip for the microSD card<small></small></li>
 </ol>
 <p id="msg"></p>
 
 <div class="box">
-  <b>En la Switch</b> (Atmosphère + hbmenu): descomprime el zip en la raíz de la microSD y abre
-  <i>UFC Undisputed 2010</i> desde hbmenu en <b>modo aplicación</b> (mantén R al abrir cualquier juego).
+  <b>On the Switch</b> (Atmosphère + hbmenu): unzip the file to the root of the microSD card and open
+  <i>UFC Undisputed 2010</i> from hbmenu in <b>application mode</b> (hold R while opening any game).
 </div>
 
 <footer>
-  Código abierto: <a href="https://github.com/MisterARP/UndisputedNX">github.com/MisterARP/UndisputedNX</a> (MIT).
-  Herramientas: LLVM, pspdecrypt (GPLv3), switch-tools, Pyodide, libnx, SDL2, Mesa; ver <a href="licenses/">licencias</a>.
-  UFC Undisputed es una marca de sus propietarios; este proyecto no está afiliado a ellos.
+  Open source: <a href="https://github.com/MisterARP/UndisputedNX">github.com/MisterARP/UndisputedNX</a> (MIT).
+  Tools: LLVM, pspdecrypt (GPLv3), switch-tools, Pyodide, libnx, SDL2, Mesa; see <a href="licenses/">licenses</a>.
+  UFC Undisputed is a trademark of its owners; this project is not affiliated with them.
 </footer>
 <script type="module" src="app.js"></script>
 </body>

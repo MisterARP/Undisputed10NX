@@ -406,7 +406,7 @@ void glr_list_end(void) {
     if (ahead < 0) {
         const char *e = getenv("TKDR_GL_AHEAD");
         ahead = e && e[0] >= '1' && e[0] <= '9' ? e[0] - '0' : 1;
-        fprintf(stderr, "glr: TKDR_GL_AHEAD=%d (listas por delante del hilo GL)\n", ahead);
+        fprintf(stderr, "glr: TKDR_GL_AHEAD=%d (lists ahead of the GL thread)\n", ahead);
     }
     pthread_mutex_lock(&g_lock);
     if (g_lists_pending >= ahead && g_glr_active) g_glr_stats.ahead_waits++;
@@ -912,7 +912,7 @@ int glr_init(int gles) {
         const char *e = getenv("TKDR_EARLYZ");
         int want = !(e && e[0] == '0');  // F2.7b: on by default (console 9b97906: x2/x3 good, no glitches)
         g_earlyz = want && clip && clamp;
-        fprintf(stderr, "glr: early-Z F2.7: pedido=%d clip_cull_distance=%d depth_clamp=%d -> %s\n", want, clip, clamp,
+        fprintf(stderr, "glr: early-Z F2.7: requested=%d clip_cull_distance=%d depth_clamp=%d -> %s\n", want, clip, clamp,
                 g_earlyz ? "ACTIVO" : "no");
         if (g_earlyz) glEnable(GL_DEPTH_CLAMP);
     }
@@ -953,7 +953,7 @@ int glr_init(int gles) {
         tnl_locs_init(g_progs[4], &g_tnl_u[2]);
         tnl_locs_init(g_progs[5], &g_tnl_u[3]);
     }
-    fprintf(stderr, "glr: FS split S2.32 (sin discard en opacos): %s\n", g_fs_split ? "ACTIVO" : "no");
+    fprintf(stderr, "glr: FS split S2.32 (no discard on opaque): %s\n", g_fs_split ? "ON" : "no");
 #ifndef __EMSCRIPTEN__
     {
         const char *bv = getenv("TKDR_GL_BASEVTX");
@@ -986,7 +986,7 @@ int glr_init(int gles) {
     glGenBuffers(1, &g_tnl_dbo);
     glGenBuffers(1, &g_tnl_ubo);
     glGenBuffers(1, &g_tnl_bone_ubo);
-    fprintf(stderr, "glr: TnL F2.6b: %d registros y %d huesos por ventana (bloque max %d, alineacion %d), merge=%d\n",
+    fprintf(stderr, "glr: TnL F2.6b: %d registers and %d bones per window (max block %d, alignment %d), merge=%d\n",
             g_dr, g_br, (int)maxblk, (int)g_ubo_align, g_merge);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, g_tnl_ebo);
 
@@ -1018,7 +1018,7 @@ int glr_init(int gles) {
     t5stage_gl_init(gles, g_earlyz);
     t5char_gl_init(gles, g_earlyz);
     fprintf(stderr, "glr: GPU renderer ready (%s), BC7 %s\n", (const char *)glGetString(GL_VERSION),
-            g_glr_bc7 ? "si" : "no (las .dds se descomprimen en CPU)");
+            g_glr_bc7 ? "yes" : "no (.dds files are decompressed on the CPU)");
     return 1;
 }
 
