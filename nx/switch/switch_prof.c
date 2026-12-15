@@ -45,8 +45,20 @@ static const char *s_first_fail_op = NULL;
 // the PC with aarch64-none-elf-addr2line -f -e work/build/undisputednx.elf 0x<off>.
 static int s_log_mode;
 #define HIST_N 8192u
-static uint32_t s_hist_key[HIST_N], s_hist_cnt[HIST_N];
+// one histogram per sampled role: guest threads, the GE thread, the GL thread
+static uint32_t s_hists_key[3][HIST_N], s_hists_cnt[3][HIST_N], s_hists_total[3], s_hists_out[3];
+static uint32_t *s_hist_key = s_hists_key[0], *s_hist_cnt = s_hists_cnt[0];
 static uint32_t s_hist_total, s_hist_out;
+static int s_hist_role;
+static void hist_select(int r) {
+    s_hists_total[s_hist_role] = s_hist_total;
+    s_hists_out[s_hist_role] = s_hist_out;
+    s_hist_role = r;
+    s_hist_key = s_hists_key[r];
+    s_hist_cnt = s_hists_cnt[r];
+    s_hist_total = s_hists_total[r];
+    s_hist_out = s_hists_out[r];
+}
 static void hist_add(uint32_t off) {
     if (off == PROF_OUTSIDE) { s_hist_out++; s_hist_total++; return; }
     uint32_t k = off >> 4, h = (k * 2654435761u) & (HIST_N - 1);
@@ -58,10 +70,10 @@ static void hist_add(uint32_t off) {
         return;
     }
 }
-static void hist_print(void) {
+static void hist_print_one(const char *tag) {
     if (!s_hist_total) return;
-    fprintf(stderr, "[PROF-TOP] %u samples (%u outside the .nro)", s_hist_total, s_hist_out);
-    for (int r = 0; r < 40; r++) {
+    fprintf(stderr, "[PROF-TOP] %s %u samples (%u outside the .nro)", tag, s_hist_total, s_hist_out);
+    for (int r = 0; r < 60; r++) {
         uint32_t best = 0, bi = 0;
         for (uint32_t i = 0; i < HIST_N; i++)
             if (s_hist_cnt[i] > best) { best = s_hist_cnt[i]; bi = i; }
@@ -73,6 +85,14 @@ static void hist_print(void) {
     fflush(stderr);
     for (uint32_t i = 0; i < HIST_N; i++) s_hist_cnt[i] = 0;
     s_hist_total = s_hist_out = 0;
+}
+static void hist_print(void) {
+    static const char *tags[3] = {"guest", "ge", "gl"};
+    for (int r = 0; r < 3; r++) {
+        hist_select(r);
+        hist_print_one(tags[r]);
+    }
+    hist_select(0);
 }
 
 static uint32_t to_text_off(uint64_t addr) {
@@ -152,11 +172,19 @@ static void prof_main(void *arg) {
             }
             next_mark += freq;
         }
-        if (s_log_mode) {  // every guest thread; the ones blocked in a kernel wait are skipped
+        if (s_log_mode) {  // every guest thread, the GE and GL threads; ones blocked in a kernel wait are skipped
+            hist_select(0);
             for (int i = 0; i < 32; i++) {
-                Handle hh = (Handle)tkdr_switch_diag_role_handle(s_role, i);
+                Handle hh = (Handle)tkdr_switch_diag_role_handle(NX_ROLE_GUEST, i);
                 if (hh) prof_sample(hh);
             }
+            hist_select(1);
+            Handle hg = (Handle)tkdr_switch_diag_role_handle(NX_ROLE_GE, 0);
+            if (hg) prof_sample(hg);
+            hist_select(2);
+            Handle hl = (Handle)tkdr_switch_diag_role_handle(NX_ROLE_GL, 0);
+            if (hl) prof_sample(hl);
+            hist_select(0);
         } else {
             Handle h = (Handle)tkdr_switch_diag_role_handle(s_role, 0);
             prof_sample(h);
