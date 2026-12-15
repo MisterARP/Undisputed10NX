@@ -2,7 +2,9 @@
 // PSP system calls that UFC Undisputed 2010 imports and the tkdr-nx runtime did not need.
 // Behaviour follows the PSP's documented semantics (as observed in PPSSPP and the pspsdk headers);
 // the code is written for this runtime.
+#include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include "hle.h"
 #include "../gpu/gpu.h"
 
@@ -181,7 +183,13 @@ void sceDisplayGetFrameBuf(Ctx *c) {
     if (ARG(2)) mem_w32(ARG(2), g_display.format);
     RET(0);
 }
+static uint32_t system_language(void);
 void sceImposeSetLanguageMode(Ctx *c) { RET(0); }
+void sceImposeGetLanguageMode(Ctx *c) {
+    if (ARG(0)) mem_w32(ARG(0), system_language());
+    if (ARG(1)) mem_w32(ARG(1), 1);
+    RET(0);
+}
 
 // ---------------------------------------------------------------- GE: list control
 void sceGeUnsetCallback(Ctx *c) { RET(0); }
@@ -203,14 +211,24 @@ void sceUtilityGamedataInstallGetStatus(Ctx *c) {
 }
 void sceUtilityLoadModule(Ctx *c) { RET(0); }
 void sceUtilityUnloadModule(Ctx *c) { RET(0); }
+// System language for the game's menus, from config.txt: language=es|en|fr|de|it (default es).
+// PSP codes: 0 ja, 1 en, 2 fr, 3 es, 4 de, 5 it. The European disc ships these five.
+static uint32_t system_language(void) {
+    static const struct { const char *k; uint32_t v; } map[] = {
+        {"es", 3}, {"en", 1}, {"fr", 2}, {"de", 4}, {"it", 5}, {"ja", 0}};
+    const char *l = getenv("language");
+    if (!l) l = getenv("LANGUAGE");
+    if (l)
+        for (unsigned k = 0; k < sizeof map / sizeof *map; k++)
+            if (!strncasecmp(l, map[k].k, 2)) return map[k].v;
+    return 3;
+}
+
 void sceUtilityGetSystemParamInt(Ctx *c) {
-    // 1 nickname-less ints: language (8) -> Spanish = 3? keep English (1); button swap: O=back (1)
     uint32_t v = 0;
     switch (ARG(0)) {
-    case 8: v = 1; break;   // language: English
-    case 9: v = 1; break;   // confirm button: X
-    case 5: v = 0; break;   // date format
-    case 6: v = 0; break;   // time format
+    case 8: v = system_language(); break;
+    case 9: v = 1; break;   // confirm button: X (Europe/America)
     }
     if (ARG(1)) mem_w32(ARG(1), v);
     RET(0);
