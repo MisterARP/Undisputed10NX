@@ -51,3 +51,9 @@
   PPSSPP decryption code): GPL-3.0-or-later. Source: https://github.com/John-K/pspdecrypt
 - `elf2nro.wasm` is built from switchbrew/switch-tools (ISC) and LZ4 (BSD-2-Clause).
 - `llvm.wasm` (clang + lld) is built from LLVM (Apache-2.0 WITH LLVM-exception) following YoWASP/clang.
+
+## FFmpeg (libavcodec, libavutil)
+
+The Switch build links FFmpeg as packaged by devkitPro (`switch-ffmpeg`) to decode the game's H.264 movies.
+FFmpeg is licensed under the LGPL 2.1 or later (GPL where GPL components are enabled); see https://ffmpeg.org/legal.html.
+Its source is available from https://ffmpeg.org and devkitPro's package recipes (https://github.com/devkitPro/pacman-packages).

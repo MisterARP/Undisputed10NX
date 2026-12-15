@@ -31,7 +31,6 @@ if(UNX_HASH)
 endif()
 
 file(GLOB HLE_SOURCES runtime/hle/*.c runtime/hle/*.cpp runtime/gpu/*.c runtime/ui/*.cpp)
-list(FILTER HLE_SOURCES EXCLUDE REGEX "runtime/hle/avc\\.c$")  # video decode: stubbed in nx/game
 
 set(IMGUI third_party/imgui)
 add_library(imgui STATIC ${IMGUI}/imgui.cpp ${IMGUI}/imgui_draw.cpp ${IMGUI}/imgui_tables.cpp
@@ -46,6 +45,7 @@ target_include_directories(at3 PUBLIC third_party/at3_standalone PRIVATE third_p
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(NX_SDL2 REQUIRED sdl2)
 pkg_check_modules(NX_GLESV2 REQUIRED glesv2)
+pkg_check_modules(NX_FFMPEG REQUIRED libavcodec libavutil)  # H.264 movies (devkitPro switch-ffmpeg)
 target_compile_definitions(imgui PRIVATE IMGUI_IMPL_OPENGL_ES3 IMGUI_DISABLE_DEFAULT_SHELL_FUNCTIONS)
 target_include_directories(imgui PRIVATE ${NX_SDL2_INCLUDE_DIRS} ${NX_GLESV2_INCLUDE_DIRS})
 
@@ -56,7 +56,7 @@ if(RUNTIME_ONLY)
                 ${HLE_SOURCES})
     target_link_libraries(undisputednx_runtime PRIVATE at3 imgui)
     target_include_directories(undisputednx_runtime PRIVATE runtime runtime/gpu nx/switch nx/game
-                               ${NX_SDL2_INCLUDE_DIRS} ${NX_GLESV2_INCLUDE_DIRS})
+                               ${NX_SDL2_INCLUDE_DIRS} ${NX_GLESV2_INCLUDE_DIRS} ${NX_FFMPEG_INCLUDE_DIRS})
     target_compile_options(undisputednx_runtime PRIVATE -fwrapv -fno-strict-aliasing -fsigned-char
                            -ffp-contract=off -Wno-unused-label -Wno-unused-variable)
     target_compile_options(at3 PRIVATE -fsigned-char)
@@ -67,8 +67,8 @@ add_executable(undisputednx runtime/main.c runtime/vfpu.c runtime/frontend.c run
                ${GENERATED_SOURCES} ${GENERATED_SOURCES_ADHOC} ${GENERATED_SOURCES_TOPMENU}
                ${GENERATED_SOURCES_INGAME1P} ${GENERATED_SOURCES_CAFCAREER})
 target_include_directories(undisputednx PRIVATE runtime runtime/gpu nx/switch nx/game ${GEN_DIR}
-                           ${NX_SDL2_INCLUDE_DIRS} ${NX_GLESV2_INCLUDE_DIRS})
-target_link_libraries(undisputednx PRIVATE at3 imgui ${NX_SDL2_LDFLAGS} ${NX_GLESV2_LDFLAGS}
+                           ${NX_SDL2_INCLUDE_DIRS} ${NX_GLESV2_INCLUDE_DIRS} ${NX_FFMPEG_INCLUDE_DIRS})
+target_link_libraries(undisputednx PRIVATE at3 imgui ${NX_FFMPEG_LDFLAGS} ${NX_SDL2_LDFLAGS} ${NX_GLESV2_LDFLAGS}
                       EGL glapi drm_nouveau stdc++ nx pthread m)
 # generated code relies on wrapping arithmetic and unaligned memcpy
 target_compile_options(undisputednx PRIVATE -fwrapv -fno-strict-aliasing -fsigned-char -ffp-contract=off
