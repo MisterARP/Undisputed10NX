@@ -11,12 +11,29 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y ninja-build ccache
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: ~/.cache/ccache
           key: ccache-webtc-${{ github.run_id }}
           restore-keys: ccache-webtc-
-      - run: ccache -M 5G && bash tools/webtc/build.sh
+      - name: build clang + lld (wasm32-wasip1)
+        run: |
+          ccache -M 5G
+          set -o pipefail
+          bash tools/webtc/build.sh 2>&1 | tee build.log
+      # the log is only readable when signed in: surface the failure as annotations, which are public
+      - name: report the failure
+        if: failure()
+        run: |
+          grep -n -E "error|FAILED|Killed|ninja: build stopped" build.log | tail -8 | while IFS= read -r l; do
+            echo "::error::$(echo "$l" | cut -c1-900)"
+          done
+          echo "::error::last lines: $(tail -5 build.log | tr '\n' ' ' | cut -c1-900)"
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: ~/.cache/ccache
+          key: ccache-webtc-${{ github.run_id }}
       - run: ccache -s
       - uses: actions/upload-artifact@v4
         with:

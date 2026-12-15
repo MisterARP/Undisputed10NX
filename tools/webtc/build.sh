@@ -31,9 +31,9 @@ cmake -G Ninja -S llvm-src/llvm -B wasm \
   -DCMAKE_TOOLCHAIN_FILE="$WASI/share/cmake/wasi-sdk.cmake" -DWASI_SDK_PREFIX="$WASI" \
   -DCMAKE_SYSTEM_NAME=WASI -DCMAKE_BUILD_TYPE=MinSizeRel \
   -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
-  -DCMAKE_C_FLAGS="-D_WASI_EMULATED_MMAN -flto" \
-  -DCMAKE_CXX_FLAGS="-D_WASI_EMULATED_MMAN -flto" \
-  -DCMAKE_EXE_LINKER_FLAGS="-lwasi-emulated-mman -flto -Wl,--max-memory=4294967296 -Wl,-z,stack-size=8388608,--stack-first -Wl,--strip-all" \
+  -DCMAKE_C_FLAGS="-D_WASI_EMULATED_MMAN" \
+  -DCMAKE_CXX_FLAGS="-D_WASI_EMULATED_MMAN" \
+  -DCMAKE_EXE_LINKER_FLAGS="-lwasi-emulated-mman -Wl,--max-memory=4294967296 -Wl,-z,stack-size=8388608,--stack-first -Wl,--strip-all" \
   -DLLVM_TABLEGEN="$PWD/native/bin/llvm-tblgen" -DCLANG_TABLEGEN="$PWD/native/bin/clang-tblgen" \
   -DLLVM_NATIVE_TOOL_DIR="$PWD/native/bin" \
   -DLLVM_TARGETS_TO_BUILD=AArch64 -DLLVM_DEFAULT_TARGET_TRIPLE=aarch64-none-elf \
@@ -44,7 +44,8 @@ cmake -G Ninja -S llvm-src/llvm -B wasm \
   -DLLVM_INCLUDE_TESTS=OFF -DLLVM_INCLUDE_BENCHMARKS=OFF -DLLVM_INCLUDE_EXAMPLES=OFF \
   -DLLVM_BUILD_TOOLS=OFF -DCLANG_BUILD_TOOLS=OFF -DCLANG_ENABLE_STATIC_ANALYZER=OFF \
   -DCLANG_ENABLE_ARCMT=OFF -DCLANG_RESOURCE_DIR=/usr -DDEFAULT_SYSROOT=/usr
-cmake --build wasm --target llvm-driver -j"$JOBS"
+# the final link of the multicall binary needs a lot of memory: link it alone
+cmake --build wasm --target llvm-driver -j"$JOBS" || cmake --build wasm --target llvm-driver -j1
 cp wasm/bin/llvm "$OUT/llvm.wasm"
 # clang's own headers (stddef.h, arm_neon.h...) for the in-browser file system
 mkdir -p "$OUT/include" && cp -r wasm/lib/clang/*/include/. "$OUT/include/"
