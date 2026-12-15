@@ -108,9 +108,12 @@ static void trace_unique(const ImportEntry *e, uint32_t idx, Ctx *c) {
             c->r[6], c->r[7], c->r[31]);
 }
 
+extern volatile int g_ui_pause;
+void hle_pause_point(void);
 void hle_call(Ctx *c, uint32_t idx) {
     const ImportEntry *e = &g_imports[idx];
     trace_unique(e, idx, c);
+    if (__builtin_expect(g_ui_pause, 0)) hle_pause_point();
     net_pending_events(c);
     HleFunc fn = g_resolved[idx];
     trace(c, idx);

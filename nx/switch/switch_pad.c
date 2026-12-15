@@ -236,7 +236,7 @@ uint32_t tkdr_switch_nav_buttons(void) {
     if (k & HidNpadButton_X) m |= TKDR_NAV_X;
     if (k & HidNpadButton_Y) m |= TKDR_NAV_Y;
     if (k & (HidNpadButton_L | HidNpadButton_ZL | HidNpadButton_AnySL)) m |= TKDR_NAV_L;
-    if (k & (HidNpadButton_R | HidNpadButton_ZR | HidNpadButton_AnySR)) m |= TKDR_NAV_R;
+    if (k & (HidNpadButton_R | HidNpadButton_AnySR)) m |= TKDR_NAV_R;  // ZR opens and closes the menu
     if (k & HidNpadButton_Plus) m |= TKDR_NAV_PLUS;
     return m;
 }
@@ -247,10 +247,11 @@ int tkdr_switch_menu_toggle(void) {
     u64 k = padGetButtons(&s_pad_p1), press = k & ~prev;
     prev = k;
     u32 style = padGetStyleSet(&s_pad_p1);
-    u64 want = HidNpadButton_StickR;
-    if ((style & HidNpadStyleTag_NpadJoyLeft) && !(style & (HidNpadStyleTag_NpadFullKey | HidNpadStyleTag_NpadHandheld |
-                                                             HidNpadStyleTag_NpadJoyDual)))
-        want = HidNpadButton_StickL;  // a single left Joy-Con has only that stick
+    // options menu: ZR, which the PSP does not have (a single Joy-Con held sideways: its SR button)
+    u64 want = HidNpadButton_ZR;
+    if (!(style & (HidNpadStyleTag_NpadFullKey | HidNpadStyleTag_NpadHandheld | HidNpadStyleTag_NpadJoyDual)) &&
+        (style & (HidNpadStyleTag_NpadJoyLeft | HidNpadStyleTag_NpadJoyRight)))
+        want = HidNpadButton_ZR | HidNpadButton_AnySR;
     return (press & want) != 0;
 }
 

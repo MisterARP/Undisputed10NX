@@ -1138,9 +1138,23 @@ static uint64_t g_tex_use_tick;
 
 void gpu_tex_invalidate(void) { g_tex_gen++; g_ge.dirty |= GE_DIRTY_PIX; }
 
+// Four independent multiply-xor lanes over 32-byte blocks: textures are rehashed every frame
+// (each SetFrameBuf bumps the generation), and the single serial chain was half of the GE thread.
 static uint64_t hash_bytes(const uint8_t *p, size_t n) {
     uint64_t h = 1469598103934665603ull;
     size_t i = 0;
+    if (n >= 32) {
+        uint64_t l0 = h, l1 = h ^ 0x9E3779B97F4A7C15ull, l2 = h ^ 0xC2B2AE3D27D4EB4Full, l3 = h ^ 0x165667B19E3779F9ull;
+        for (; i + 32 <= n; i += 32) {
+            uint64_t v[4];
+            memcpy(v, p + i, 32);
+            l0 = (l0 ^ v[0]) * 1099511628211ull; l0 ^= l0 >> 29;
+            l1 = (l1 ^ v[1]) * 1099511628211ull; l1 ^= l1 >> 29;
+            l2 = (l2 ^ v[2]) * 1099511628211ull; l2 ^= l2 >> 29;
+            l3 = (l3 ^ v[3]) * 1099511628211ull; l3 ^= l3 >> 29;
+        }
+        h = ((l0 * 31u + l1) * 31u + l2) * 31u + l3;
+    }
     for (; i + 8 <= n; i += 8) {
         uint64_t v;
         memcpy(&v, p + i, 8);

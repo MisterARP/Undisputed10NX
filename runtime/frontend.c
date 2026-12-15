@@ -220,9 +220,15 @@ static void frame(void) {
         static int s_overlay_en = -1;
         if (s_overlay_en < 0) {
             const char *e = getenv("TKDR_OVERLAY");
-            s_overlay_en = (e && e[0] == '1') ? 1 : 0;
+            s_overlay_en = (e && e[0] == '0') ? 0 : 1;
         }
-        if (s_overlay_en && tkdr_switch_menu_toggle()) ui_set_open(!ui_menu_open());  // A5: settings overlay (right stick click, TKDR_OVERLAY=1)
+        if (s_overlay_en && tkdr_switch_menu_toggle()) ui_set_open(!ui_menu_open());  // options menu (ZR)
+        {
+            void hle_set_ui_pause(int on);
+            void cheats_tick(void);
+            hle_set_ui_pause(ui_menu_open());  // the game waits while the menu is open
+            cheats_tick();
+        }
         if (tkdr_switch_pad_exit_requested()) {
             fprintf(stderr, "[nx] clean exit requested (Plus+Minus)\n");
             exit(0);

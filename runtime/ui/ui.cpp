@@ -14,6 +14,7 @@
 #include "../perf_opts.h"
 #ifdef __SWITCH__
 #include "../../nx/switch/switch_pad.h"
+#include "ufc_menu.h"
 #endif
 
 static SDL_Renderer *g_ren;
@@ -49,8 +50,7 @@ void ui_init(SDL_Window *win, SDL_Renderer *ren, int gles) {
     // A5: opened with the right stick click, driven with the controller (libnx, ui_draw); readable on a TV
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
     ImGui_ImplSDL2_SetGamepadMode(ImGui_ImplSDL2_GamepadMode_Manual, nullptr, 0);  // SDL's own pads: not used
-    io.FontGlobalScale = 1.6f;
-    ImGui::GetStyle().ScaleAllSizes(1.6f);
+    ufc_menu_init();  // system font with accents and button icons, own style
 #endif
     input_load();
     video_load();
@@ -314,11 +314,15 @@ static ImGuiTabItemFlags preview_tab(const char *name) {
 extern "C" void ui_draw(void) {
     bool touch = !g_open && touch_visible();
     const char *p2_text = p2_overlay_text();  // F3.3: player 2's character selector
+#ifdef __SWITCH__
+    g_show_fps = ufc_menu_fps_mode() != 0;
+#endif
     if (!g_open && !touch && !g_show_fps && !p2_text) return;
     if (g_ren) ImGui_ImplSDLRenderer2_NewFrame();
     else ImGui_ImplOpenGL3_NewFrame();
     ImGui_ImplSDL2_NewFrame();
     int tab_step = 0;  // L / R: previous / next tab
+    static bool s_back_press;
 #ifdef __SWITCH__
     {  // A5: player 1's controller drives the overlay (Nintendo layout: A accepts, B goes back)
         ImGuiIO &io = ImGui::GetIO();
@@ -336,6 +340,7 @@ extern "C" void ui_draw(void) {
         if (press & TKDR_NAV_L) tab_step = -1;
         if (press & TKDR_NAV_R) tab_step = 1;
         if (press & TKDR_NAV_PLUS) g_open = false;
+        s_back_press = (press & TKDR_NAV_BACK) != 0;
     }
 #endif
     ImGui::NewFrame();
@@ -344,14 +349,18 @@ extern "C" void ui_draw(void) {
         touch_draw(ImGui::GetBackgroundDrawList(), ds.x, ds.y);
     }
     if (g_show_fps) {  // game frames / display frames in the last second
-        char t[48];
+        char t[96];
+#ifdef __SWITCH__
+        ufc_menu_overlay_text(t, sizeof t, g_fps_game);
+#else
         snprintf(t, sizeof t, "%d fps  (display %d)", g_fps_game, g_fps_display);
+#endif
         ImDrawList *dl = ImGui::GetForegroundDrawList();
-        float fs = ImGui::GetFontSize() * 1.5f;  // readable over the game, also in recordings
+        float fs = ImGui::GetFontSize() * 1.1f;  // readable over the game, also in recordings
         ImVec2 sz = ImGui::GetFont()->CalcTextSizeA(fs, FLT_MAX, 0.f, t);
         dl->AddRectFilled(ImVec2(6, 6), ImVec2(16 + sz.x, 14 + sz.y), IM_COL32(0, 0, 0, 170), 5.f);
         dl->AddText(ImGui::GetFont(), fs, ImVec2(11, 10),
-                    g_fps_game >= 55 ? IM_COL32(120, 255, 120, 255) : IM_COL32(255, 200, 80, 255), t);
+                    g_fps_game >= 28 ? IM_COL32(120, 255, 120, 255) : IM_COL32(255, 200, 80, 255), t);
     }
     if (p2_text) {  // bottom centre, big enough to read from the sofa
         ImDrawList *dl = ImGui::GetForegroundDrawList();
@@ -371,7 +380,12 @@ extern "C" void ui_draw(void) {
     ImGui::SetNextWindowPos(ImVec2(ds.x < 600.f ? 8.f : 20.f, ds.y < 500.f ? 8.f : 20.f), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSizeConstraints(ImVec2(200.f, 150.f), ImVec2(ds.x - 8.f, ds.y - 8.f));
     if (g_open) touch_reset();  // fingers lifted over the menu never reached the controls
+#ifdef __SWITCH__
+    ufc_menu_draw(&g_open, tab_step, s_back_press);
+    if (false) {
+#else
     if (g_open) {
+#endif
 #ifdef __SWITCH__
     // A5: big enough for the TV; the Input tab is for PC keyboards and SDL pads (the Switch has its own profiles)
     ImGui::SetNextWindowSize(ImVec2(ds.x * 0.62f, ds.y * 0.8f), ImGuiCond_FirstUseEver);

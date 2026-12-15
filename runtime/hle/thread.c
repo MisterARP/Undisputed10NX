@@ -90,10 +90,42 @@ uint64_t g_idle_us;  // time with no runnable guest thread (stats)
 // TIME_SCALE=n makes guest time run n times faster than real time (testing).
 static double g_time_scale = 1.0;
 
-uint64_t hle_time_us(void) {
+// Options menu (ZR): while it is open the guest clock stops and every guest thread waits at its next HLE call.
+volatile int g_ui_pause;
+static volatile uint64_t s_freeze_ns;  // raw clock when the pause started (0: running)
+
+static uint64_t raw_ns(void) {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
-    uint64_t ns = (uint64_t)ts.tv_sec * 1000000000u + (uint64_t)ts.tv_nsec;
+    return (uint64_t)ts.tv_sec * 1000000000u + (uint64_t)ts.tv_nsec;
+}
+
+void hle_set_ui_pause(int on) {
+    if (on && !g_ui_pause) {
+        s_freeze_ns = raw_ns();
+        __atomic_store_n(&g_ui_pause, 1, __ATOMIC_RELEASE);
+        fprintf(stderr, "[MENU] game paused\n");
+    } else if (!on && g_ui_pause) {
+        uint64_t now = raw_ns(), f = s_freeze_ns;
+        if (f && g_boot_ns) g_boot_ns += now - f;  // the time spent in the menu never happened for the game
+        s_freeze_ns = 0;
+        __atomic_store_n(&g_ui_pause, 0, __ATOMIC_RELEASE);
+        fprintf(stderr, "[MENU] game resumed (%.1f s in the menu)\n", f ? (double)(now - f) / 1e9 : 0.0);
+    }
+}
+
+// Guest thread, at an HLE call: hold here (keeping the scheduler's lock, so no other guest thread runs).
+void hle_pause_point(void) {
+    while (__atomic_load_n(&g_ui_pause, __ATOMIC_ACQUIRE)) {
+        struct timespec ts = {0, 10 * 1000 * 1000};
+        nanosleep(&ts, NULL);
+    }
+}
+
+uint64_t hle_time_us(void) {
+    uint64_t ns = raw_ns();
+    uint64_t f = s_freeze_ns;
+    if (f) ns = f;
     static double until_us;  // TIME_SCALE_UNTIL=seconds: back to real time after that
     if (!g_boot_ns) {
         g_boot_ns = ns;

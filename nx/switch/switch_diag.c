@@ -88,6 +88,7 @@ static int s_nv_gpu_ok;
 static u32 s_nv_gpu_fd;
 static int s_ts_ok, s_ts_soc_sess_ok, s_ts_pcb_sess_ok;
 static TsSession s_ts_soc_sess, s_ts_pcb_sess;
+float g_nx_stat_cpu_pct = -1.f, g_nx_stat_gpu_pct = -1.f;  // last heartbeat (options menu performance overlay)
 static uint64_t s_gpu_load_sum;
 static uint32_t s_gpu_load_max, s_gpu_load_n;
 
@@ -433,10 +434,12 @@ static void heartbeat_report(uint64_t now, uint64_t freq) {
     {  // S2.35: system telemetry (CPU total, GPU load avg/max, heap/proc RAM, SoC/PCB temperatures)
         sys_telemetry_init();
         double cpu_tot = role_pct[NX_ROLE_GUEST] + role_pct[NX_ROLE_GE] + role_pct[NX_ROLE_GL] + role_pct[NX_ROLE_AUDIO];
+        g_nx_stat_cpu_pct = (float)(cpu_tot / 3.0);
         char gpu_s[48];
         if (s_gpu_load_n > 0) {
             double gpu_avg = (double)s_gpu_load_sum / ((double)s_gpu_load_n * 10.0);
             double gpu_max = (double)s_gpu_load_max / 10.0;
+            g_nx_stat_gpu_pct = (float)gpu_avg;
             snprintf(gpu_s, sizeof gpu_s, "%.1f%%(max %.1f%%)", gpu_avg, gpu_max);
         } else if (s_nv_gpu_ok) {
             snprintf(gpu_s, sizeof gpu_s, "0.0%%");

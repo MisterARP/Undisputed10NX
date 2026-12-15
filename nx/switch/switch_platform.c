@@ -105,15 +105,32 @@ static void load_config_txt(const char *path) {
     fclose(f);
 }
 
+static int s_scale_docked = -1, s_scale_handheld = -1;
+// options menu: new per-mode scales, applied by the frontend within half a second
+void tkdr_switch_set_mode_scales(int handheld, int docked) {
+    s_scale_handheld = handheld;
+    s_scale_docked = docked;
+}
+void tkdr_switch_get_mode_scales(int *handheld, int *docked) {
+    tkdr_switch_mode_scale();
+    *handheld = s_scale_handheld;
+    *docked = s_scale_docked;
+}
+
 int tkdr_switch_mode_scale(void) {
-    static int docked = -1, handheld = -1;
+    int docked = s_scale_docked, handheld = s_scale_handheld;
     if (docked < 0) {
+        // config.txt: render_scale_docked / render_scale_handheld (the upper-case names also work)
         const char *d = getenv("RENDER_SCALE_DOCKED"), *h = getenv("RENDER_SCALE_HANDHELD");
+        if (!d) d = getenv("render_scale_docked");
+        if (!h) h = getenv("render_scale_handheld");
         // F3.4: defaults measured on console (25f6cbc..ce84c67): 3x docked and 2x handheld keep 60/60 with early Z;
         // an explicit RENDER_SCALE (config.txt) turns the per-mode scale off
         int fixed = getenv("RENDER_SCALE") != NULL;
         docked = d ? atoi(d) : (fixed ? 0 : 3);
         handheld = h ? atoi(h) : (fixed ? 0 : 2);
+        s_scale_docked = docked;
+        s_scale_handheld = handheld;
     }
     if (!docked && !handheld) return 0;
     int is_docked = appletGetOperationMode() == AppletOperationMode_Console;

@@ -29,11 +29,23 @@ static int dialog_status(Dialog *d) {
 
 static Dialog g_save;
 
+// Options menu "100% save": config.txt save_100=1 makes the game load and save in ms0/PSP/SAVEDATA_100 (where the
+// player copied a completed save) instead of ms0/PSP/SAVEDATA, leaving their own saves untouched. Read at boot.
+const char *savedata_root(void) {
+    static const char *root;
+    if (!root) {
+        const char *e = getenv("save_100");
+        root = (e && e[0] == '1') ? "ms0/PSP/SAVEDATA_100" : "ms0/PSP/SAVEDATA";
+        fprintf(stderr, "[nx] savedata folder: %s\n", root);
+    }
+    return root;
+}
+
 static void save_dir(uint32_t p, uint32_t save_name, char *out, size_t n) {
     char game[14] = {0}, name[21] = {0};
     memcpy(game, host(p + 0x3C), 13);
     memcpy(name, host(save_name), 20);
-    snprintf(out, n, "ms0/PSP/SAVEDATA/%s%s", game, name);
+    snprintf(out, n, "%s/%s%s", savedata_root(), game, name);
 }
 
 static uint32_t first_save_name(uint32_t p) {
@@ -125,7 +137,7 @@ static uint32_t do_sizes(uint32_t p) {
         char game[14] = {0}, name[21] = {0};
         memcpy(game, host(ms_data), 13);
         memcpy(name, host(ms_data + 16), 20);
-        snprintf(dir, sizeof dir, "ms0/PSP/SAVEDATA/%s%s", game, name);
+        snprintf(dir, sizeof dir, "%s/%s%s", savedata_root(), game, name);
         struct stat st;
         if (stat(dir, &st)) r = SD_ERR_LOAD_NO_DATA;
         memset(host(ms_data + 36), 0, 36);
@@ -235,7 +247,7 @@ static uint32_t do_list(uint32_t p) {
     memcpy(pat, host(p + 0x4C), 20);
     char *star = strchr(pat, '*');
     size_t plen = star ? (size_t)(star - pat) : strlen(pat), glen = strlen(game);
-    DIR *d = opendir("ms0/PSP/SAVEDATA");
+    DIR *d = opendir(savedata_root());
     struct dirent *de;
     while (d && (de = readdir(d))) {
         const char *nm = de->d_name;
