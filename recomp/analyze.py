@@ -180,7 +180,7 @@ class Program:
                     continue
                 k = bisect.bisect_right(ordered, i.addr) - 1
                 lo = ordered[k] if k >= 0 else self.text_start
-                hi = min(ordered[k + 1] if k + 1 < len(ordered) else self.text_end, self.range_end(i.addr))
+                hi = min(ordered[k + 1] if k + 1 < len(ordered) else self.range_end(i.addr), self.range_end(i.addr))
                 if not lo <= i.target < hi and i.target not in starts:
                     starts[i.target] = "fragment"
                     added += 1
@@ -188,8 +188,9 @@ class Program:
                 break
         self.func_starts = starts
         ordered = sorted(starts)
-        self.functions = [(a, min(ordered[k + 1] if k + 1 < len(ordered) else self.text_end, self.range_end(a)) - a)
+        self.functions = [(a, min(ordered[k + 1] if k + 1 < len(ordered) else self.range_end(a), self.range_end(a)) - a)
                           for k, a in enumerate(ordered)]
+        assert all(sz > 0 for _, sz in self.functions)
 
 
 def main(path):
