@@ -93,6 +93,8 @@ static int addr_ok(uint32_t a, unsigned w) { return a >= 0x08800000u && a + w <=
 // headers or display lists, and writing them every frame hung or crashed the game. So a cheat is applied once,
 // when the player asks for it from the menu (the game is paused), and only if its targets look like the values
 // it changes (in range, not all zero). Returns 1 when written.
+static uint32_t eff_addr(const Op *o);
+
 int cheats_apply(int i) {
     if (!g_mem || i < 0 || i >= N_CHEATS) return 0;
     parse_all();
@@ -100,10 +102,10 @@ int cheats_apply(int i) {
     for (int k = 0; k < s_nops[i]; k++) {
         const Op *o = &s_ops[i][k];
         uint32_t cur = 0;
-        if (!addr_ok(o->addr, o->width)) return 0;
-        memcpy(&cur, host(o->addr), o->width);
+        if (!addr_ok(eff_addr(o), o->width)) return 0;
+        memcpy(&cur, host(eff_addr(o)), o->width);
         if (cur > k_cheats[i].max_cur && cur != o->val) {
-            fprintf(stderr, "[CHEAT] %s not applied: %08X holds %X\n", k_cheats[i].id, o->addr, cur);
+            fprintf(stderr, "[CHEAT] %s not applied: %08X holds %X\n", k_cheats[i].id, eff_addr(o), cur);
             return 0;
         }
         if (cur) nonzero = 1;
@@ -114,7 +116,7 @@ int cheats_apply(int i) {
     }
     for (int k = 0; k < s_nops[i]; k++) {
         const Op *o = &s_ops[i][k];
-        uint8_t *h = host(o->addr);
+        uint8_t *h = host(eff_addr(o));
         if (o->width == 1) *h = (uint8_t)o->val;
         else if (o->width == 2) { uint16_t v = (uint16_t)o->val; memcpy(h, &v, 2); }
         else memcpy(h, &o->val, 4);
@@ -131,8 +133,8 @@ int cheats_is_applied(int i) {
     for (int k = 0; k < s_nops[i]; k++) {
         const Op *o = &s_ops[i][k];
         uint32_t cur = 0;
-        if (!addr_ok(o->addr, o->width)) return 0;
-        memcpy(&cur, host(o->addr), o->width);
+        if (!addr_ok(eff_addr(o), o->width)) return 0;
+        memcpy(&cur, host(eff_addr(o)), o->width);
         if (cur != o->val) return 0;
     }
     return 1;
@@ -141,17 +143,57 @@ int cheats_is_applied(int i) {
 void cheats_tick(void) {}  // nothing runs every frame any more (see cheats_apply)
 
 // Log what each cheat address holds now (checks the codes against this disc).
+// The fighter codes (0x092EC9xx/0x092ED8xx) were found on a PSP, where the game's heap starts at another
+// address than here, so the fighter record may sit at a shifted address. Find it by its shape: 3 attribute
+// bytes then 16 skill bytes, all 1..100. With exactly one match, the fighter codes use that shift.
+#define FIGHTER_REF 0x092EC964u
+static int32_t s_shift;
+static int s_shift_ok;
+static int fighter_code(uint32_t a) { return a >= 0x092EC000u && a < 0x092EE000u; }
+static void find_fighter(void) {
+    const uint32_t lo = 0x08E40000u, hi = 0x0A000000u - 0x20;
+    uint32_t hits[8];
+    int n = 0;
+    for (uint32_t a = lo; a < hi; a++) {
+        const uint8_t *m = host(a);
+        if ((uint8_t)(m[0] - 1) >= 100) continue;
+        int ok = (uint8_t)(m[1] - 1) < 100 && (uint8_t)(m[2] - 1) < 100;
+        for (int k = 4; ok && k < 20; k++) ok = (uint8_t)(m[k] - 1) < 100;
+        if (!ok) continue;
+        if (n < 8) hits[n] = a;
+        n++;
+        a += 19;
+    }
+    for (int k = 0; k < n && k < 8; k++)
+        fprintf(stderr, "[CHEAT-FIND] fighter record candidate %08X (shift %+d)\n", hits[k],
+                (int)(hits[k] - FIGHTER_REF));
+    if (n == 1) {
+        s_shift = (int32_t)(hits[0] - FIGHTER_REF);
+        s_shift_ok = 1;
+    } else {
+        s_shift_ok = 0;
+    }
+    fprintf(stderr, "[CHEAT-FIND] %d candidates%s\n", n, s_shift_ok ? ", using the only one" : "");
+}
+
+// Fighter codes move with the record found above; with no record found they are not applied.
+static uint32_t eff_addr(const Op *o) {
+    if (!fighter_code(o->addr)) return o->addr;
+    return s_shift_ok ? (uint32_t)((int32_t)o->addr + s_shift) : 0;
+}
+
 void cheats_probe_log(void) {
     if (!g_mem) return;
     parse_all();
+    find_fighter();
     for (int i = 0; i < N_CHEATS; i++) {
         char line[256];
         int n = snprintf(line, sizeof line, "[CHEAT-PROBE] %s:", k_cheats[i].id);
         for (int k = 0; k < s_nops[i] && k < 3 && n > 0 && n < (int)sizeof line; k++) {
             const Op *o = &s_ops[i][k];
             uint32_t v = 0;
-            if (addr_ok(o->addr, o->width)) memcpy(&v, host(o->addr), o->width);
-            n += snprintf(line + n, sizeof line - (size_t)n, " %08X=%X", o->addr, v);
+            if (addr_ok(eff_addr(o), o->width)) memcpy(&v, host(eff_addr(o)), o->width);
+            n += snprintf(line + n, sizeof line - (size_t)n, " %08X=%X", eff_addr(o), v);
         }
         fprintf(stderr, "%s\n", line);
     }
