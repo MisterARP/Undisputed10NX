@@ -110,7 +110,7 @@ static void prof_main(void *arg) {
 
         if (!fail_warned && s_samples == 0 && s_failed >= 50) {
             fail_warned = 1;
-            fprintf(stderr, "[PROF] aviso: %s fallo (%llu veces, primer rc=0x%X); muestreo sin datos\n",
+            fprintf(stderr, "[PROF] warning: %s failed (%llu times, first rc=0x%X); sampling has no data\n",
                     s_first_fail_op ? s_first_fail_op : "SVC",
                     (unsigned long long)s_failed, (unsigned)s_first_fail_rc);
             fflush(stderr);
@@ -126,7 +126,7 @@ void tkdr_switch_prof_start(void) {
     // and costs CPU on the GL core). The old noprofile.txt switch is gone: off is the default.
     const char *env = getenv("TKDR_PROF");
     if (!env || env[0] != '1') {
-        fprintf(stderr, "[PROF] apagado (TKDR_PROF=1 en config.txt lo enciende)\n");
+        fprintf(stderr, "[PROF] off (TKDR_PROF=1 in config.txt turns it on)\n");
         return;
     }
 
@@ -162,7 +162,7 @@ void tkdr_switch_prof_start(void) {
     Result rc = threadCreate(&s_thread, prof_main, NULL, NULL, PROF_STACK, PROF_PRIO, s_core);
     if (R_SUCCEEDED(rc)) rc = threadStart(&s_thread);
     if (R_FAILED(rc)) {
-        fprintf(stderr, "[PROF] threadCreate/Start fallo rc=0x%X\n", (unsigned)rc);
+        fprintf(stderr, "[PROF] threadCreate/Start failed rc=0x%X\n", (unsigned)rc);
         fclose(s_file);
         s_file = NULL;
         return;
@@ -170,7 +170,7 @@ void tkdr_switch_prof_start(void) {
 
     s_running = 1;
     fprintf(stderr,
-            "[PROF] muestreo %llu Hz sobre %s (h=0x%X core=%d prio=0x%X base=0x%llX t_hb=%.1fs) -> logs/profile.bin\n",
+            "[PROF] sampling %llu Hz on %s (h=0x%X core=%d prio=0x%X base=0x%llX t_hb=%.1fs) -> logs/profile.bin\n",
             (unsigned long long)(1000000000ULL / PROF_PERIOD_NS),
             s_role == NX_ROLE_GE ? "ge" : s_role == NX_ROLE_GUEST ? "guest" : "gl",
             (unsigned)tkdr_switch_diag_role_handle(s_role, 0),
@@ -190,7 +190,7 @@ void tkdr_switch_prof_stop(void) {
         s_file = NULL;
     }
     s_running = 0;
-    fprintf(stderr, "[PROF] fin: %llu muestras, %llu fallidas\n",
+    fprintf(stderr, "[PROF] end: %llu samples, %llu failed\n",
             (unsigned long long)s_samples, (unsigned long long)s_failed);
     fflush(stderr);
 }

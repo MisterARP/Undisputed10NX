@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Instalador web de UndisputedNX.
+"""UndisputedNX web installer.
 
-Construye el port de UFC Undisputed 2010 (PSP) para Nintendo Switch a partir de la ISO del propio
-usuario. Este repositorio no contiene nada del juego: la ISO se lee en este PC, el EBOOT se descifra
-aquí, se recompila a C aquí y se compila aquí. El resultado contiene código del juego, así que es solo
-para la consola de quien tiene la copia: no lo compartas.
+Builds the UFC Undisputed 2010 (PSP) port for Nintendo Switch from the user's own ISO. This
+repository contains nothing from the game: the ISO is read on this PC, the EBOOT is decrypted here,
+recompiled to C here and compiled here. The result contains game code, so it is only for the console
+of whoever owns the copy: do not share it.
 
-La ventana es una página que este PC sirve a su propio navegador (127.0.0.1). Cada etapa se salta si
-su resultado ya existe, así que una ejecución interrumpida puede repetirse sin perder trabajo.
+The window is a page this PC serves to its own browser (127.0.0.1). Each stage is skipped if its
+output already exists, so an interrupted run can be repeated without losing work.
 """
 import hashlib
 import http.server
@@ -37,7 +37,7 @@ UI_PORT = 47231
 MAX_ISO_BYTES = 2 * 1024 * 1024 * 1024
 FREE_BYTES_NEEDED = 4 * 1024 * 1024 * 1024
 
-# Herramientas que se descargan una sola vez y se comprueban por SHA-256.
+# Tools that are downloaded once and verified by SHA-256.
 PSPDECRYPT_URL = "https://github.com/John-K/pspdecrypt/releases/download/1.0/pspdecrypt-1.0-windows.zip"
 PSPDECRYPT_SHA256 = "b915e4ce30f4e0309c71b7044584a466be17a181f889f40bcc7f6fd82ba2d045"
 
@@ -61,7 +61,7 @@ def sha256_file(path, chunk=4 << 20):
     return h.hexdigest()
 
 
-# --- ISO 9660 mínimo: lo justo para leer una UMD de PSP -------------------------------------------
+# --- Minimal ISO 9660: just enough to read a PSP UMD ---------------------------------------------
 
 class Iso:
     def __init__(self, path):
@@ -130,7 +130,7 @@ class Iso:
 
 
 def disc_id(sfo):
-    """Lee DISC_ID de un PARAM.SFO."""
+    """Reads DISC_ID from a PARAM.SFO."""
     _, _, key_off, data_off, count = struct.unpack_from("<4sIIII", sfo, 0)
     for i in range(count):
         k_off, _, d_len, _, d_off = struct.unpack_from("<HHIII", sfo, 0x14 + i * 16)
@@ -140,7 +140,7 @@ def disc_id(sfo):
     return None
 
 
-# --- Etapas ---------------------------------------------------------------------------------------
+# --- Stages ---------------------------------------------------------------------------------------
 
 def step_check(iso_path):
     STATE["step"] = "check"
@@ -155,7 +155,7 @@ def step_check(iso_path):
     eboot = iso.read("PSP_GAME/SYSDIR/EBOOT.BIN")
     if hashlib.sha256(eboot).hexdigest() != GAME["eboot_sha256"]:
         raise ValueError("wrong_version")
-    log(f"ISO correcta: {found}")
+    log(f"ISO OK: {found}")
     return iso
 
 
@@ -169,14 +169,14 @@ def step_extract(iso):
         iso.extract(lba, size, dest / path)
         STATE["progress"] = n * 100 // len(files)
     (dest / ".done").touch()
-    log(f"Extraídos {len(files)} archivos del disco")
+    log(f"Extracted {len(files)} files from the disc")
 
 
 def fetch(url, sha, dest):
     if dest.exists() and sha256_file(dest) == sha:
         return dest
     dest.parent.mkdir(parents=True, exist_ok=True)
-    log(f"Descargando {url}")
+    log(f"Downloading {url}")
     urllib.request.urlretrieve(url, dest)
     if sha256_file(dest) != sha:
         dest.unlink()
@@ -197,7 +197,7 @@ def step_decrypt():
     subprocess.run([str(exe), str(WORK / "disc/PSP_GAME/SYSDIR/EBOOT.BIN"), "-o", str(elf)], check=True)
     if sha256_file(elf) != GAME["elf_sha256"]:
         raise ValueError("wrong_version")
-    log("EBOOT descifrado")
+    log("EBOOT decrypted")
     return elf
 
 
@@ -211,7 +211,7 @@ def step_unpack():
             continue
         ppk.extract(WORK / "disc/PSP_GAME/USRDIR/DAT" / name, out)
         (out / ".done").touch()
-        log(f"Desempaquetado {name}")
+        log(f"Unpacked {name}")
 
 
 def step_recompile(elf):
@@ -234,7 +234,7 @@ def step_recompile(elf):
         subprocess.run([sys.executable, "-m", "recomp.emit", str(ov_elf), str(gen), ov.stem.lower()],
                        cwd=ROOT, check=True)
     (gen / ".done").touch()
-    log("Código del juego traducido a C")
+    log("Game code translated to C")
 
 
 def step_build():
@@ -252,7 +252,7 @@ def step_build():
     dest.mkdir(parents=True, exist_ok=True)
     shutil.copy2(nro, dest / "undisputednx.nro")
     shutil.copy2(WORK / "gen" / "image.bin", dest / "image.bin")
-    log("undisputednx.nro compilado")
+    log("undisputednx.nro built")
 
 
 def step_package(iso_path):
@@ -260,7 +260,7 @@ def step_package(iso_path):
     dest = OUTPUT / SD_FOLDER
     dest.mkdir(parents=True, exist_ok=True)
     shutil.copy2(HERE / "config.txt", dest / "config.txt")
-    log(f"Listo: copia {OUTPUT / 'switch'} a la raíz de tu microSD y pon tu ISO como {SD_FOLDER}/game.iso")
+    log(f"Done: copy {OUTPUT / 'switch'} to the root of your microSD card and put your ISO at {SD_FOLDER}/game.iso")
 
 
 def run(iso_path):
@@ -273,12 +273,12 @@ def run(iso_path):
         step_build()
         step_package(iso_path)
         STATE["done"] = True
-    except Exception as e:  # el error se muestra en la página
+    except Exception as e:  # the error is shown on the page
         STATE["error"] = str(e)
-        log(f"ERROR en {STATE['step']}: {e!r}")
+        log(f"ERROR in {STATE['step']}: {e!r}")
 
 
-# --- Servidor local -------------------------------------------------------------------------------
+# --- Local server ---------------------------------------------------------------------------------
 
 class Handler(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a):
@@ -315,12 +315,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 
 def main():
-    if len(sys.argv) > 1:  # modo consola: install.py <ruta a la ISO>
+    if len(sys.argv) > 1:  # console mode: install.py <path to the ISO>
         run(Path(sys.argv[1]))
         sys.exit(0 if STATE["done"] else 1)
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", UI_PORT), Handler)
     url = f"http://127.0.0.1:{UI_PORT}/"
-    print(f"Instalador abierto en {url}")
+    print(f"Installer open at {url}")
     webbrowser.open(url)
     srv.serve_forever()
 

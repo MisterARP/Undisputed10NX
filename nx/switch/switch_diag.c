@@ -38,18 +38,18 @@ extern volatile uint64_t g_nx_vblanks;
 #define NX_SEC_SLOTS 8
 
 static const char *const k_role_names[NX_ROLE_COUNT] = {"gl", "ge", "guest", "aud"};
-// F2.1a: solo afinidad (guest -> c0, ge -> c1, gl + audio -> c2).
+// F2.1a: affinity only (guest -> c0, ge -> c1, gl + audio -> c2).
 static const s32 k_role_core[NX_ROLE_COUNT] = {
     [NX_ROLE_GL] = 2,
     [NX_ROLE_GE] = 1,
     [NX_ROLE_GUEST] = 0,
     [NX_ROLE_AUDIO] = 2,
 };
-// F2.1b: solo prioridades (0x2C para gl, ge y guest).
-// claude-s2 E17a: audio 0x2B (antes se quedaba en 0x3B). Comparte el nucleo 2 con el hilo GL (0x2C, hasta 905 ms/s en
-// Waterfall): sin CPU mas de ~23 ms la voz de audren se vacia y se para, y el backend de SDL 2.28.5 (SWITCHAUDIO_PlayDevice)
-// encola un bufer y espera para siempre a que pase a Playing: audio muerto hasta reiniciar (consola E16, dos veces).
-// Usa ~6 ms/s. TKDR_AUDIO_PRIO=0 = como antes.
+// F2.1b: priorities only (0x2C for gl, ge and guest).
+// claude-s2 E17a: audio 0x2B (it used to stay at 0x3B). It shares core 2 with the GL thread (0x2C, up to 905 ms/s in
+// Waterfall): without CPU for more than ~23 ms the audren voice drains and stops, and the SDL 2.28.5 backend
+// (SWITCHAUDIO_PlayDevice) queues a buffer and waits forever for it to become Playing: audio dead until restart (console
+// E16, twice). Uses ~6 ms/s. TKDR_AUDIO_PRIO=0 = as before.
 static const s32 k_role_prio[NX_ROLE_COUNT] = {
     [NX_ROLE_GL] = 0x2C,
     [NX_ROLE_GE] = 0x2C,
@@ -98,7 +98,7 @@ static void sys_telemetry_init(void) {
     // implement (NvHostCtrlGpu 0x15 -> unhandled exception, the emulator closes at boot)
     const char *gl = getenv("TKDR_GPU_LOAD");
     if (gl && gl[0] == '0') {
-        fprintf(stderr, "[nx] TKDR_GPU_LOAD=0: sin carga de GPU en [HB-SYS]\n");
+        fprintf(stderr, "[nx] TKDR_GPU_LOAD=0: no GPU load in [HB-SYS]\n");
     } else if (R_SUCCEEDED(nvInitialize())) {
         if (R_SUCCEEDED(nvOpen(&s_nv_gpu_fd, "/dev/nvhost-ctrl-gpu"))) {
             u32 dummy = 0;
@@ -241,16 +241,16 @@ void tkdr_switch_diag_register_thread(int role) {
                 R_FAILED(rc_setp) ? " (setp_err)" : "",
                 R_FAILED(rc_m) ? " (mask?)" : "", R_FAILED(rc_p) ? " (prio?)" : "");
         if (R_FAILED(rc_pin)) {
-            fprintf(stderr, "[nx] svcSetThreadCoreMask(rol=%s, core=%d) fallo rc=0x%X\n",
+            fprintf(stderr, "[nx] svcSetThreadCoreMask(rol=%s, core=%d) failed rc=0x%X\n",
                     k_role_names[role], (int)target_core, (unsigned)rc_pin);
         }
         if (R_FAILED(rc_setp)) {
-            fprintf(stderr, "[nx] svcSetThreadPriority(rol=%s, prio=0x%X) fallo rc=0x%X\n",
+            fprintf(stderr, "[nx] svcSetThreadPriority(rol=%s, prio=0x%X) failed rc=0x%X\n",
                     k_role_names[role], (unsigned)target_prio, (unsigned)rc_setp);
         }
     }
     if (!added && !already) {
-        fprintf(stderr, "[nx] hilo rol=%s sin hueco (%d), su CPU no se cuenta\n", k_role_names[role],
+        fprintf(stderr, "[nx] thread rol=%s no free slot (%d), its CPU is not counted\n", k_role_names[role],
                 NX_MAX_ROLE_HANDLES);
     }
     tkdr_switch_diag_note_core(role);
@@ -340,8 +340,8 @@ void tkdr_switch_diag_tick(uint32_t swaps_inc) {  // GL thread, every frame: kee
     Result rc = threadCreate(&s_diag_thread, diag_main, NULL, NULL, 0x4000, DIAG_PRIO, DIAG_CORE);
     if (R_SUCCEEDED(rc)) rc = threadStart(&s_diag_thread);
     s_diag_started = R_SUCCEEDED(rc) ? 1 : 2;
-    fprintf(stderr, "[nx] latido en hilo propio (prio=0x%X nucleo=%d) rc=0x%X%s\n", DIAG_PRIO, DIAG_CORE, (unsigned)rc,
-            R_SUCCEEDED(rc) ? "" : " -> FALLO: el latido sigue en el hilo gl");
+    fprintf(stderr, "[nx] heartbeat on its own thread (prio=0x%X nucleo=%d) rc=0x%X%s\n", DIAG_PRIO, DIAG_CORE, (unsigned)rc,
+            R_SUCCEEDED(rc) ? "" : " -> FAILED: the heartbeat stays on the gl thread");
 }
 
 static void heartbeat_report(uint64_t now, uint64_t freq) {

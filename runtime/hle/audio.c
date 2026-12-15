@@ -165,7 +165,7 @@ static uint64_t audio_lead_us(void) {
         if (ms < 0) ms = 0;
         if (ms > 200) ms = 200;
         g_lead_menu = (int64_t)ms * 1000;
-        fprintf(stderr, "audio: adelanto de salida %d ms solo fuera del combate 3D, 0 ms en combate (AUDIO_LEAD_MS)\n",
+        fprintf(stderr, "audio: output lead %d ms only outside 3D fights, 0 ms in fights (AUDIO_LEAD_MS)\n",
                 ms);
     }
     return texrep_3d_recent() ? 0u : (uint64_t)g_lead_menu;
@@ -219,7 +219,7 @@ void sceAudioChReserve(Ctx *c) {
     g_ch[ch].reserved = 1;
     g_ch[ch].samples = ARG(1);
     g_ch[ch].format = ARG(2);
-    fprintf(stderr, "audio: canal %d reservado: %u muestras por buffer (%.1f ms)\n", ch, g_ch[ch].samples,
+    fprintf(stderr, "audio: channel %d reserved: %u samples per buffer (%.1f ms)\n", ch, g_ch[ch].samples,
             g_ch[ch].samples * 1000.0 / 44100.0);  // G25: the per-buffer queue step, to read cola_*(ms)
     RET(ch);
 }

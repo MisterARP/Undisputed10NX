@@ -1,5 +1,5 @@
 #!/bin/sh
-# Compila undisputednx.nro (shell de devkitPro: C:\devkitPro\msys2).  nx/build.sh <gen dir> <build dir>
+# Builds undisputednx.nro (devkitPro shell: C:\devkitPro\msys2).  nx/build.sh <gen dir> <build dir>
 set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 GEN=${1:-$ROOT/work/gen}; BUILD=${2:-$ROOT/work/build}

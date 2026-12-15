@@ -1,4 +1,4 @@
-# Runtime precompilado para el instalador web (sin nada del juego) + prueba de enlace con lld.
+# Prebuilt runtime for the web installer (nothing from the game) + link test with lld.
 name: runtime
 on:
   workflow_dispatch:

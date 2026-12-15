@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<title>UndisputedNX · Instalador</title>
+<title>UndisputedNX · Installer</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   :root { color-scheme: light dark; --accent: #d32f2f; }
@@ -24,24 +24,24 @@
 </head>
 <body>
 <h1>UndisputedNX</h1>
-<p class="sub">Port nativo de UFC Undisputed 2010 (PSP) para Nintendo Switch</p>
+<p class="sub">Native port of UFC Undisputed 2010 (PSP) for Nintendo Switch</p>
 
-<p>Este instalador construye el port en tu PC a partir de <b>tu propia ISO</b> de
-<b>UFC Undisputed 2010, edición europea (ULES01410)</b>. Nada del juego viene con este programa y nada sale de tu PC.
-El resultado contiene código del juego: es solo para tu consola, no lo compartas.</p>
+<p>This installer builds the port on your PC from <b>your own ISO</b> of
+<b>UFC Undisputed 2010, European edition (ULES01410)</b>. Nothing from the game ships with this program and nothing leaves your PC.
+The result contains game code: it is for your console only, do not share it.</p>
 
-<label for="iso">Ruta de tu ISO</label>
-<input id="iso" type="text" placeholder="C:\Juegos\UFC Undisputed 2010 (Europe).iso">
-<button id="go">Construir el port</button>
+<label for="iso">Path to your ISO</label>
+<input id="iso" type="text" placeholder="C:\Games\UFC Undisputed 2010 (Europe).iso">
+<button id="go">Build the port</button>
 
 <ol id="steps">
-  <li data-s="check">Comprobar la ISO</li>
-  <li data-s="extract">Extraer el disco</li>
-  <li data-s="decrypt">Descifrar el ejecutable</li>
-  <li data-s="unpack">Desempaquetar los datos del juego</li>
-  <li data-s="recompile">Traducir el código MIPS a C</li>
-  <li data-s="build">Compilar undisputednx.nro</li>
-  <li data-s="package">Preparar la carpeta para la microSD</li>
+  <li data-s="check">Check the ISO</li>
+  <li data-s="extract">Extract the disc</li>
+  <li data-s="decrypt">Decrypt the executable</li>
+  <li data-s="unpack">Unpack the game data</li>
+  <li data-s="recompile">Translate the MIPS code to C</li>
+  <li data-s="build">Build undisputednx.nro</li>
+  <li data-s="package">Prepare the microSD folder</li>
 </ol>
 <progress id="bar" max="100" value="0" hidden></progress>
 <p id="msg"></p>
@@ -50,12 +50,12 @@ El resultado contiene código del juego: es solo para tu consola, no lo comparta
 <script>
 const T = "{{TOKEN}}";
 const ERR = {
-  not_iso: "Este archivo no es una imagen de disco de PSP.",
-  wrong_version: "Tu copia no coincide con la versión soportada (ULES01410). Puede ser otra versión o estar dañada.",
-  download: "No se pudo descargar una herramienta necesaria. Revisa tu conexión e inténtalo otra vez.",
-  disk: "No hay espacio suficiente. El instalador necesita unos 4 GB libres.",
-  receive: "No se encuentra ese archivo. Revisa la ruta.",
-  devkitpro: "Falta devkitPro. Instálalo desde devkitpro.org (con switch-dev, switch-sdl2 y switch-mesa) y vuelve a intentarlo.",
+  not_iso: "This file is not a PSP disc image.",
+  wrong_version: "Your copy does not match the supported version (ULES01410). It may be a different version or be damaged.",
+  download: "A required tool could not be downloaded. Check your connection and try again.",
+  disk: "Not enough disk space. The installer needs about 4 GB free.",
+  receive: "That file cannot be found. Check the path.",
+  devkitpro: "devkitPro is missing. Install it from devkitpro.org (with switch-dev, switch-sdl2 and switch-mesa) and try again.",
 };
 const order = [...document.querySelectorAll("#steps li")].map(li => li.dataset.s);
 document.getElementById("go").onclick = async () => {
@@ -79,12 +79,12 @@ async function poll() {
   const log = document.getElementById("log"); log.hidden = !s.log.length; log.textContent = s.log.join("\n");
   if (s.error) {
     const key = s.error.split(":")[0];
-    show(key === "wrong_game" ? `Este disco es ${s.error.split(":")[1]}. El port necesita ULES01410.`
-                              : ERR[key] || "Este paso falló. Los detalles están en work/install.log.");
+    show(key === "wrong_game" ? `This disc is ${s.error.split(":")[1]}. The port needs ULES01410.`
+                              : ERR[key] || "This step failed. Details are in work/install.log.");
     document.getElementById("go").disabled = false;
     return;
   }
-  if (s.done) { show("¡Listo! Copia la carpeta output/switch a la raíz de tu microSD.", false); return; }
+  if (s.done) { show("Done! Copy the output/switch folder to the root of your microSD card.", false); return; }
   setTimeout(poll, 700);
 }
 </script>

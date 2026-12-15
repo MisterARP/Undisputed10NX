@@ -22,7 +22,7 @@
 #include <unistd.h>
 
 #ifndef TKDR_GIT_HASH
-#define TKDR_GIT_HASH "sin-hash"  // nx/tools/build_switch.ps1 passes the short commit hash
+#define TKDR_GIT_HASH "no-hash"  // nx/tools/build_switch.ps1 passes the short commit hash
 #endif
 #define TKDR_BUILD_ID TKDR_GIT_HASH " (" __DATE__ " " __TIME__ ")"
 
@@ -51,7 +51,7 @@ void tkdr_switch_exit(int code) {
 static void load_config_txt(const char *path) {
     FILE *f = fopen(path, "r");
     if (!f) {
-        fprintf(stderr, "[nx] config.txt no encontrado (usando valores por defecto)\n");
+        fprintf(stderr, "[nx] config.txt not found (using defaults)\n");
         return;
     }
     fprintf(stderr, "[nx] leyendo %s\n", path);
@@ -117,7 +117,7 @@ int tkdr_switch_stage_scale(int t5_stage) {
         const char *d = getenv("RENDER_SCALE_DOCKED_T5"), *h = getenv("RENDER_SCALE_HANDHELD_T5");
         parse_caps(d ? d : "", caps_d);
         parse_caps(h ? h : "", caps_h);
-        fprintf(stderr, "[nx] limite de escala por escenario T5: dock=\"%s\" portatil=\"%s\"\n",
+        fprintf(stderr, "[nx] T5 per-stage scale cap: dock=\"%s\" handheld=\"%s\"\n",
                 d ? d : "", h ? h : "");
     }
     int s = tkdr_switch_mode_scale();
@@ -133,10 +133,10 @@ static void fatal_console_msg(const char *msg) {
     fsdevCommitDevice("sdmc");
 
     consoleInit(NULL);
-    printf("\nUndisputedNX - Error de inicio\n\n%s\n\n", msg);
-    printf("Coloca los archivos en: %s/\n", TKDR_SD_ROOT);
+    printf("\nUndisputedNX - Startup error\n\n%s\n\n", msg);
+    printf("Place the files in: %s/\n", TKDR_SD_ROOT);
     printf("Log: %s\n\n", TKDR_LOG_PATH);
-    printf("Pulsa + (o espera 8s) para salir...\n");
+    printf("Press + (or wait 8s) to exit...\n");
     consoleUpdate(NULL);
 
     PadState pad;
@@ -187,17 +187,17 @@ void tkdr_switch_init(const char **out_image, const char **out_iso) {
     }
 
     fprintf(stderr, "\n=======================================================\n");
-    fprintf(stderr, "NUEVA SESION UndisputedNX (build %s)\n", TKDR_BUILD_ID);
+    fprintf(stderr, "NEW SESSION UndisputedNX (build %s)\n", TKDR_BUILD_ID);
     fprintf(stderr, "=======================================================\n");
     if (nxlink) fprintf(stderr, "[AT] mark boot frame=0\n");
     {
         const char *what;
-        if (R_SUCCEEDED(rc)) what = "montado ahora";
+        if (R_SUCCEEDED(rc)) what = "mounted now";
         else if (sdmc_pre && rc == MAKERESULT(Module_Libnx, LibnxError_OutOfMemory))
-            what = "ya estaba montado (libnx devuelve OutOfMemory al repetir el montaje): inofensivo";
-        else if (sdmc_pre) what = "fallo, pero ya estaba montado antes";
-        else what = "FALLO y no hay sdmc montado";
-        fprintf(stderr, "[nx] fsdevMountSdmc rc=0x%X (modulo=%u desc=%u) premontado=%d: %s | chdir=%d cwd=%s\n",
+            what = "already mounted (libnx returns OutOfMemory when mounting again): harmless";
+        else if (sdmc_pre) what = "failed, but it was already mounted before";
+        else what = "FAILED and no sdmc is mounted";
+        fprintf(stderr, "[nx] fsdevMountSdmc rc=0x%X (module=%u desc=%u) premounted=%d: %s | chdir=%d cwd=%s\n",
                 (unsigned)rc, (unsigned)R_MODULE(rc), (unsigned)R_DESCRIPTION(rc), sdmc_pre, what, chdir_rc,
                 TKDR_SD_ROOT);
     }
@@ -220,10 +220,10 @@ void tkdr_switch_init(const char **out_image, const char **out_iso) {
     static const char *const k_image = TKDR_SD_ROOT "/image.bin";
     static const char *const k_iso = TKDR_SD_ROOT "/game.iso";
     if (access(k_image, R_OK) != 0) {
-        fatal_console_msg("Falta image.bin en sdmc:/switch/undisputednx/image.bin");
+        fatal_console_msg("Missing image.bin at sdmc:/switch/undisputednx/image.bin");
     }
     if (access(k_iso, R_OK) != 0) {
-        fatal_console_msg("Falta game.iso en sdmc:/switch/undisputednx/game.iso");
+        fatal_console_msg("Missing game.iso at sdmc:/switch/undisputednx/game.iso");
     }
 
     fflush(stderr);

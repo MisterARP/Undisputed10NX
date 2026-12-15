@@ -192,13 +192,13 @@ static void perf_tab() {
     }
     ImGui::Separator();
     int hb = perf_hb_ms_get();
-    ImGui::Text("Intervalo de medicion [HB] en log:");
+    ImGui::Text("[HB] measurement interval in the log:");
     if (ImGui::RadioButton("1 s", hb == 1000)) perf_hb_ms_set(1000);
     ImGui::SameLine();
     if (ImGui::RadioButton("2 s (def)", hb == 2000)) perf_hb_ms_set(2000);
     ImGui::SameLine();
     if (ImGui::RadioButton("5 s", hb == 5000)) perf_hb_ms_set(5000);
-    ImGui::TextDisabled("Cada cambio queda registrado como [PERF-OPT] en logs/undisputednx.log.");
+    ImGui::TextDisabled("Every change is logged as [PERF-OPT] in logs/undisputednx.log.");
 }
 
 static void input_tab() {

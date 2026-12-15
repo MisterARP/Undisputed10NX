@@ -1879,9 +1879,9 @@ static int glr_fb_texture(TexState *t) {
         while (i < nseen && seen[i] != key) i++;
         if (i == nseen && nseen < 32) {
             seen[nseen++] = key;
-            fprintf(stderr, "glr: textura en framebuffer %08x (fmt fb %u stride %u): tex %08x fmt %d %dx%d stride %d swz %d -> %s\n",
+            fprintf(stderr, "glr: texture in framebuffer %08x (fb fmt %u stride %u): tex %08x fmt %d %dx%d stride %d swz %d -> %s\n",
                     fb, fmt, stride, a, t->fmt, t->w, t->h, t->stride, t->swizzle,
-                    ok ? "se muestrea el FBO" : "formato distinto: se decodifica la VRAM (puede salir mal)");
+                    ok ? "sampling the FBO" : "different format: decoding VRAM (may look wrong)");
         }
         if (!ok) return 0;
         uint32_t off = (a - fb) / bpp;
@@ -2695,8 +2695,8 @@ static void draw_prim(int prim, int count) {
                     static uint32_t s_cd_n;
                     if ((s_cd_n++ % 600u) == 300u) {
                         float lg = sqrtf(cdg[0] * cdg[0] + cdg[2] * cdg[2]), ll = sqrtf(cdl[0] * cdl[0] + cdl[2] * cdl[2]);
-                        fprintf(stderr, "t5oro: V global (%.3f, %.3f, %.3f)%s, objetivo-camara (%.0f, %.0f, %.0f), "
-                                        "coseno horizontal %.3f\n", cdg[0], cdg[1], cdg[2], g_ok ? "" : " (no valido)",
+                        fprintf(stderr, "t5oro: V global (%.3f, %.3f, %.3f)%s, target-camera (%.0f, %.0f, %.0f), "
+                                        "horizontal cosine %.3f\n", cdg[0], cdg[1], cdg[2], g_ok ? "" : " (invalid)",
                                 cdl[0], cdl[1], cdl[2],
                                 (lg > 0.f && ll > 0.f) ? (cdg[0] * cdl[0] + cdg[2] * cdl[2]) / (lg * ll) : 0.f);
                     }

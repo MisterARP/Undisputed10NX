@@ -338,8 +338,8 @@ static int vb_host_mode(void) {
         g_vb_host = e && !strcmp(e, "host");
 #endif
         if (g_time_scale != 1.0) g_vb_host = 0;  // headless TIME_SCALE runs: guest time is not host time
-        fprintf(stderr, "vblank: %s\n", g_vb_host ? "host (F2.3: atado al swap, con temporizador de respaldo)"
-                                                  : "timer (59.94 Hz libre)");
+        fprintf(stderr, "vblank: %s\n", g_vb_host ? "host (F2.3: tied to the swap, with a fallback timer)"
+                                                  : "timer (free-running 59.94 Hz)");
     }
     return g_vb_host;
 }

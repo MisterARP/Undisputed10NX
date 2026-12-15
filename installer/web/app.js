@@ -55,11 +55,11 @@ async function build(file) {
   // 1. check the disc
   step("check", "now");
   const iso = await Iso.open(file).catch(() => null);
-  if (!iso) return fail("Este archivo no es una imagen de disco de PSP.");
+  if (!iso) return fail("This file is not a PSP disc image.");
   const id = discId(await iso.read("PSP_GAME/PARAM.SFO"));
-  if (id !== GAME.disc_id) return fail(`Este disco es ${id}. El port necesita ${GAME.disc_id} (UFC Undisputed 2010, Europa).`);
+  if (id !== GAME.disc_id) return fail(`This disc is ${id}. The port needs ${GAME.disc_id} (UFC Undisputed 2010, Europe).`);
   const eboot = await iso.read("PSP_GAME/SYSDIR/EBOOT.BIN");
-  if (await sha256hex(eboot) !== GAME.eboot_sha256) return fail("Tu copia no coincide con la versión soportada (ULES01410 v1.00).");
+  if (await sha256hex(eboot) !== GAME.eboot_sha256) return fail("Your copy does not match the supported version (ULES01410 v1.00).");
   step("check", "ok", id);
 
   const pool = new Pool(Math.max(1, Math.min(navigator.hardwareConcurrency || 4, 12)));
@@ -69,7 +69,7 @@ async function build(file) {
   const dec = await pool.run({ wasm: "tools/prxdecrypt.wasm", args: ["prxdecrypt", "/EBOOT.BIN", "/EBOOT.ELF"],
     files: { "EBOOT.BIN": eboot }, want: ["EBOOT.ELF"] });
   const elf = dec.files["EBOOT.ELF"];
-  if (!elf || await sha256hex(elf) !== GAME.elf_sha256) return fail("No se pudo descifrar el ejecutable. " + dec.log);
+  if (!elf || await sha256hex(elf) !== GAME.elf_sha256) return fail("Could not decrypt the executable. " + dec.log);
   step("decrypt", "ok");
 
   // 3. MIPS -> C
@@ -87,10 +87,10 @@ async function build(file) {
       if (data.done) { w.terminate(); resolve(data.files); }
     };
     w.postMessage({ elf, overlays });
-  }).catch((e) => fail("Falló la traducción a C: " + e.message));
+  }).catch((e) => fail("Translation to C failed: " + e.message));
   if (!gen) return;
   const sources = Object.keys(gen).filter((n) => n.endsWith(".c"));
-  step("recompile", "ok", `${sources.length} archivos`);
+  step("recompile", "ok", `${sources.length} files`);
 
   // 4. C -> AArch64 objects
   step("compile", "now", `0/${sources.length}`);
@@ -103,7 +103,7 @@ async function build(file) {
     want: [`out/${src}.o`],
   })), (n, total) => step("compile", "now", `${n}/${total} · ${Math.round((performance.now() - t0) / 1000)} s`));
   const bad = objs.find((r) => r.code !== 0);
-  if (bad) return fail("Falló la compilación: " + bad.log.slice(0, 2000));
+  if (bad) return fail("Compilation failed: " + bad.log.slice(0, 2000));
   step("compile", "ok", `${Math.round((performance.now() - t0) / 1000)} s`);
 
   // 5. link with the prebuilt runtime
@@ -121,7 +121,7 @@ async function build(file) {
     mounts: { lib: "bundle/lib.tar" },
     want: ["undisputednx.elf"],
   });
-  if (link.code !== 0) return fail("Falló el enlazado: " + link.log.slice(0, 2000));
+  if (link.code !== 0) return fail("Linking failed: " + link.log.slice(0, 2000));
   step("link", "ok");
 
   // 6. ELF -> NRO
@@ -129,7 +129,7 @@ async function build(file) {
   const nro = await pool.run({ wasm: "tools/elf2nro.wasm",
     args: ["elf2nro", "/undisputednx.elf", "/undisputednx.nro", "--nacp=/undisputednx.nacp"],
     files: { "undisputednx.elf": link.files["undisputednx.elf"], "undisputednx.nacp": nacp }, want: ["undisputednx.nro"] });
-  if (!nro.files["undisputednx.nro"]) return fail("Falló la creación del .nro: " + nro.log);
+  if (!nro.files["undisputednx.nro"]) return fail("Creating the .nro failed: " + nro.log);
   step("link", "ok", "undisputednx.nro");
 
   // 7. the SD card folder, as a zip streamed to disk
@@ -155,7 +155,7 @@ async function build(file) {
     a.click();
   }
   step("package", "ok");
-  $("msg").textContent = "¡Listo! Descomprime UndisputedNX.zip en la raíz de tu microSD.";
+  $("msg").textContent = "Done! Unzip UndisputedNX.zip to the root of your microSD card.";
 }
 
 $("go").onclick = () => {

@@ -1,6 +1,6 @@
-# UndisputedNX - ajustes
+# UndisputedNX - settings
 render_scale_handheld=2
 render_scale_docked=3
 show_fps=0
-# idioma del juego: es, en, fr, de, it
+# game language: es, en, fr, de, it
 language=es
