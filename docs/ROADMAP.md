@@ -11,8 +11,8 @@
 | 5 | GE → OpenGL ES 3.2 (based on tkdr-nx), first frame on screen | done |
 | 6 | ATRAC3+ / SAS audio, PSMF video | done |
 | 7 | `.nro` that reaches the main menu on real Switch hardware | done |
-| 8 | Playable fights, saving, fixing the graphics bugs it has under emulation | done for Exhibition, Career and game data install; Create a Fighter to be re-checked |
-| 9 | 2× / 3× resolution, 60 fps, Joy-Con controls | resolution and controls done; fights at ~21–26 fps |
+| 8 | Playable fights, saving, fixing the graphics bugs it has under emulation | done for Exhibition, Career, Title Mode, Create a Fighter and game data install; thin lines in some 3D cutscenes remain |
+| 9 | 2× / 3× resolution, 60 fps, Joy-Con controls | resolution and controls done; fights at ~21–26 fps (target 30 at stock clocks) |
 | 10 | Performance at stock clocks, deko3d renderer | in progress |
 | 11 | Ad-hoc multiplayer (match search works; returning to the menu loops) | in progress |
 | 12 | Hosted browser installer ([WEB_INSTALLER.md](WEB_INSTALLER.md)) | in progress |
