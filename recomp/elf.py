@@ -171,7 +171,12 @@ def synth_relocs(img):
         if t0 <= v < t1 and not v & 3:
             img.relocs[a] = (R_MIPS_32, v)
     LOAD_STORE_ADDI = {0x08, 0x09, 0x0D, 0x20, 0x21, 0x23, 0x24, 0x25, 0x28, 0x29, 0x2B, 0x31, 0x39}
-    for a in range(t0, t1, 4):
+    # code ranges: .text, plus .data (UFC 2010 keeps static constructors there; pairs found in plain data
+    # are ignored later because analyze.py only uses those whose location is code)
+    data = img.sections.get(".data")
+    spans = [(t0, t1)] + ([(data.addr, data.addr + data.size)] if data else [])
+    for a in (x for lo, hi in spans for x in range(lo, hi, 4)):
+        t1 = next(hi for lo, hi in spans if lo <= a < hi)
         w = struct.unpack_from("<I", m, a - b)[0]
         if w >> 26 != 0x0F:  # lui
             continue

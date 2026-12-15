@@ -147,6 +147,13 @@ class Program:
             if s in img.sections:
                 starts.setdefault(img.sections[s].addr, "section")
         starts.setdefault(img.entry, "entry")
+        # functions reached only through pointers built at run time: `addiu sp, sp, -N` right after a
+        # `jr ra` and its delay slot starts a function
+        for lo, hi in self.ranges:
+            for a in range(lo + 8, hi, 4):
+                w = img.u32(a)
+                if w >> 16 == 0x27BD and w & 0x8000 and img.u32(a - 8) == 0x03E00008:
+                    starts.setdefault(a, "prologue")
         for a in self.ctor_starts:
             starts.setdefault(a, "ctor")
         for lo, _ in self.ranges[1:]:
