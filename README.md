@@ -12,8 +12,8 @@ as a `.nro`, linked against an HLE runtime that replaces the PSP's firmware, GPU
 
 > [!NOTE]
 > **Status: playable, still in development.** Exhibition and Career mode (cutscenes and fights) run on a real
-> Switch with audio, at stock CPU/GPU/memory clocks (no overclock needed). 3D scenes average about 29 fps; the
-> target is a steady 30. See [Current status](#current-status)
+> Switch with audio, at stock CPU/GPU/memory clocks (no overclock needed), at a steady 30 fps in fights. The only
+> open issue is Ad-hoc. See [Current status](#current-status)
 > and [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Supported edition
@@ -38,14 +38,22 @@ What works:
 - **3D cutscenes**: the thin lines are gone (GPU line primitives are now clipped).
 - **Fighter introductions**: the crowd audio plays correctly.
 - 2× / 3× internal resolution (handheld / docked), Joy-Con and Pro Controller, two players.
+- **Performance**: fights run at a steady 30 fps (average 29.9, minimum 29.1) at stock clocks (CPU 1020 MHz,
+  GPU 307 MHz). Most VFPU (vector unit) code is now translated to native C at recompile time.
+- **Options menu** (press **ZR**; the game pauses): graphics (resolution, FPS / CPU / GPU counter), cheats, a
+  **100% save** switch, the save data browser (view and delete, PSP XMB style) and the menu and game language
+  (English, Spanish, French, Italian). In the menu **B** confirms and **A** goes back, as in the game.
+- **Cheats** (Europe codes): conditioning, Create a Fighter and career points, reputation, skill points,
+  attributes, skills at 99, credits and money. Apply them on your fighter's screen in Career or Create a Fighter
+  and save the game to keep them.
 
 Known issues:
 
-- **Performance**: at stock clocks (CPU 1020 MHz, GPU 307 MHz) 3D scenes average about 29 fps (minimum 26), up from
-  about 22 after optimizing the thread scheduler and caching indirect calls. The target is a steady 30 fps without
-  overclocking. Next steps: batching draw calls, translating VFPU code, and a deko3d renderer.
-- **Ad-hoc** (secondary): searching for a match no longer closes the game, but going back to the menu can leave the
-  loading transition looping.
+- **Ad-hoc** (pending): there is no local wireless play. The Ad-hoc options must not crash the game and must show
+  the error and return to the main menu; today, searching for a match no longer closes the game, but going back to
+  the menu can leave the loading transition looping.
+- **Loading times**: loads take 4 to 18 s. Reading the ISO takes under 0.3 s of that; the rest is the game's own
+  code and waiting, which is being looked at.
 
 ## Installation (web installer)
 
@@ -78,6 +86,7 @@ sdmc:/switch/undisputednx/
 ├── game.iso           # your ULES01410 ISO
 ├── config.txt         # settings
 ├── ms0/PSP/SAVEDATA/  # save data
+├── ms0/PSP/SAVEDATA_100/  # the bundled 100% save (written when the option is on)
 └── logs/              # session log
 ```
 
@@ -90,7 +99,8 @@ Launch it from hbmenu in **application mode** (hold **R** while opening any inst
 |---|---|---|
 | `render_scale_handheld` | `2` | internal resolution multiplier in handheld mode |
 | `render_scale_docked` | `3` | internal resolution multiplier when docked |
-| `show_fps` | `0` | `1` shows an FPS counter |
+| `show_fps` | `0` | `1` FPS counter, `2` FPS + CPU + GPU (also in the ZR menu) |
+| `save_100` | `0` | `1` loads the bundled 100% save instead of your own (applies after a restart) |
 | `language` | `es` | game language: `es`, `en`, `fr`, `de`, `it` |
 | `cpu_mhz` | `0` | CPU clock in MHz; `0` keeps the stock 1020 MHz (higher values overclock and use more battery) |
 
