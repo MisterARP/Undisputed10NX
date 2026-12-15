@@ -18,7 +18,7 @@ enum { CTRL_SPFX = 0, CTRL_TPFX = 1, CTRL_DPFX = 2, CTRL_CC = 3, CTRL_RCX0 = 8 }
 
 static inline int vsize(uint32_t op) { return (int)(((op >> 7) & 1) | (((op >> 15) & 1) << 1)) + 1; }
 
-static void vec_regs(int out[4], int n, int reg) {
+static void vec_regs_calc(int out[4], int n, int reg) {
     int mtx = (reg >> 2) & 7, col = reg & 3, row, tr = (reg >> 5) & 1;
     switch (n) {
     case 1: tr = 0; row = (reg >> 5) & 3; break;
@@ -30,7 +30,7 @@ static void vec_regs(int out[4], int n, int reg) {
 }
 
 // m[j*4 + i]: column j, row i of the (possibly transposed) matrix operand
-static void mtx_regs(int out[16], int n, int reg) {
+static void mtx_regs_calc(int out[16], int n, int reg) {
     int mtx = (reg >> 2) & 7, col = reg & 3, row, tr = (reg >> 5) & 1;
     switch (n) {
     case 1: tr = 0; row = (reg >> 5) & 3; break;
@@ -41,6 +41,32 @@ static void mtx_regs(int out[16], int n, int reg) {
         for (int j = 0; j < n; j++)
             out[j * 4 + i] = mtx * 4 + (tr ? ((row + i) & 3) + ((col + j) & 3) * 32
                                            : ((col + j) & 3) + ((row + i) & 3) * 32);
+}
+
+// Register index tables (every VFPU instruction resolves its operands; computing them each time showed up
+// in the profile). Indexed [n - 1][reg].
+static uint8_t s_vtab[4][128][4], s_mtab[4][128][16];
+static int s_tabs_ready;
+static void vfpu_tables(void) {
+    for (int n = 1; n <= 4; n++)
+        for (int reg = 0; reg < 128; reg++) {
+            int v[4] = {0}, m[16] = {0};
+            vec_regs_calc(v, n, reg);
+            mtx_regs_calc(m, n, reg);
+            for (int i = 0; i < 4; i++) s_vtab[n - 1][reg][i] = (uint8_t)v[i];
+            for (int i = 0; i < 16; i++) s_mtab[n - 1][reg][i] = (uint8_t)m[i];
+        }
+    s_tabs_ready = 1;
+}
+static inline void vec_regs(int out[4], int n, int reg) {
+    if (__builtin_expect(!s_tabs_ready, 0)) vfpu_tables();
+    const uint8_t *t = s_vtab[(n - 1) & 3][reg & 127];
+    for (int i = 0; i < n; i++) out[i] = t[i];
+}
+static inline void mtx_regs(int out[16], int n, int reg) {
+    if (__builtin_expect(!s_tabs_ready, 0)) vfpu_tables();
+    const uint8_t *t = s_mtab[(n - 1) & 3][reg & 127];
+    for (int i = 0; i < 16; i++) out[i] = t[i];
 }
 
 static void read_vec(Ctx *c, float *d, int n, int reg) {
