@@ -696,6 +696,11 @@ static const char *k_tnl_vs =
     "  } else {\n"
     "    gl_Position = M * vec4(p, 1.0);\n"
     "  }\n"
+    // UndisputedNX: like the GE, drop a whole primitive when a vertex lands outside the ~4096-pixel drawing
+    // range (a stray skinned vertex otherwise draws long thin spikes across the screen): a NaN position makes
+    // the GPU discard every triangle that uses it.
+    "  if (gl_Position.w > 0.0 && (abs(gl_Position.x) > 8.5 * gl_Position.w || abs(gl_Position.y) > 15.0 * gl_Position.w))\n"
+    "    gl_Position = vec4(intBitsToFloat(0x7fc00000));\n"
     "  float z_psp = gl_Position.z;\n"
     "  float z_gl = z_psp * u_zmap.x + gl_Position.w * u_zmap.y;\n"
     "#ifdef GLR_EARLYZ\n"
