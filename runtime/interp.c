@@ -213,6 +213,10 @@ void interp_call(Ctx *c, uint32_t entry) {
         fprintf(stderr, "[interp] ejecutando %08X sin traducir (ra=%08X)\n", entry, c->r[31]);
     }
     if (++interp_depth > 64) recomp_trap(c, entry, "interp: recursion too deep");
+    uint32_t saved[10], ra0 = c->r[31];
+    for (int k = 0; k < 8; k++) saved[k] = c->r[16 + k];
+    saved[8] = c->r[29];
+    saved[9] = c->r[30];
     uint32_t pc = entry;
     for (;;) {
         uint32_t w = mem_r32(pc), op = w >> 26;
@@ -263,4 +267,12 @@ void interp_call(Ctx *c, uint32_t entry) {
         pc += 4;
     }
     interp_depth--;
+    static int bad;
+    for (int k = 0; k < 10 && bad < 40; k++) {
+        int reg = k < 8 ? 16 + k : (k == 8 ? 29 : 30);
+        if (c->r[reg] != saved[k]) {
+            bad++;
+            fprintf(stderr, "[interp] %08X (ra=%08X) cambió $%d %08X -> %08X\n", entry, ra0, reg, saved[k], c->r[reg]);
+        }
+    }
 }

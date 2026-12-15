@@ -116,7 +116,13 @@ class Program:
         j = a - 4
         while j > a - 20 and self.in_text(j) and self.img.u32(j) == 0:
             j -= 4
-        return self.img.u32(j) == 0x03E00008 or self.img.u32(j - 4) == 0x03E00008
+        tables = getattr(self, "jump_tables", {})
+        for k in (j, j - 4):
+            x = self.img.u32(k)
+            # jr ra, or a tail call through a register (jr t9), but not a switch's jr: its case labels follow
+            if x == 0x03E00008 or x >> 26 == 2 or (x >> 26 == 0 and x & 0x1FFFFF == 0x8 and k not in tables):
+                return a not in getattr(self, "_case_labels", ())
+        return False
 
     def in_text(self, a):
         return any(lo <= a < hi for lo, hi in self.ranges)
@@ -157,6 +163,7 @@ class Program:
     def _find_functions(self):
         img = self.img
         case_labels = {t for targets in self.jump_tables.values() for t in targets}
+        self._case_labels = case_labels
         overlay = ".ctors" in img.sections
         if overlay:
             dsec = img.sections[".data"]
