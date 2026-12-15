@@ -5,7 +5,9 @@
 #include <cstdlib>
 #include <vector>
 #include "PrxDecrypter.h"
+extern "C" {  // libkirk is C, compiled as C here
 #include "libkirk/kirk_engine.h"
+}
 
 int main(int argc, char **argv) {
     if (argc != 3) { fprintf(stderr, "usage: prxdecrypt <in> <out>\n"); return 2; }

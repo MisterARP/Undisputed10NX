@@ -34,7 +34,34 @@ static void ensure_dir(const char *path) {
     if (stat(path, &st) != 0) mkdir(path, 0777);
 }
 
+// UndisputedNX: optional CPU clock (config.txt cpu_mhz, off by default: the game must run at stock clocks).
+// The previous rate is restored on exit.
+static ClkrstSession s_cpu_clk;
+static u32 s_cpu_prev_hz;
+static int s_cpu_clk_set;
+
+static void cpu_clock_apply(void) {
+    const char *e = getenv("cpu_mhz");
+    long mhz = e ? strtol(e, NULL, 10) : 0;
+    if (mhz <= 0) return;
+    if (R_FAILED(clkrstInitialize())) return;
+    if (R_FAILED(clkrstOpenSession(&s_cpu_clk, PcvModuleId_CpuBus, 3))) return;
+    clkrstGetClockRate(&s_cpu_clk, &s_cpu_prev_hz);
+    Result rc = clkrstSetClockRate(&s_cpu_clk, (u32)mhz * 1000000u);
+    u32 now = 0;
+    clkrstGetClockRate(&s_cpu_clk, &now);
+    s_cpu_clk_set = R_SUCCEEDED(rc);
+    fprintf(stderr, "[nx] CPU %u MHz -> %ld MHz pedido, ahora %u MHz (rc=0x%X)\n", s_cpu_prev_hz / 1000000u, mhz,
+            now / 1000000u, (unsigned)rc);
+}
+
+static void cpu_clock_restore(void) {
+    if (s_cpu_clk_set && s_cpu_prev_hz) clkrstSetClockRate(&s_cpu_clk, s_cpu_prev_hz);
+    s_cpu_clk_set = 0;
+}
+
 static void tkdr_switch_atexit(void) {
+    cpu_clock_restore();
     tkdr_switch_prof_stop();
     fflush(stdout);
     fflush(stderr);
@@ -216,6 +243,7 @@ void tkdr_switch_init(const char **out_image, const char **out_iso) {
     tkdr_switch_diag_init();
 
     load_config_txt(TKDR_SD_ROOT "/config.txt");
+    cpu_clock_apply();
 
     static const char *const k_image = TKDR_SD_ROOT "/image.bin";
     static const char *const k_iso = TKDR_SD_ROOT "/game.iso";

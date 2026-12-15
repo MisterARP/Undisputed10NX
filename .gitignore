@@ -13,7 +13,7 @@
 work/
 output/
 build/
-game/
+/game/
 generated/
 __pycache__/
 tools/webtc/work/
