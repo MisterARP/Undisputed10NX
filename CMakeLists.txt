@@ -77,6 +77,6 @@ target_compile_options(at3 PRIVATE -fsigned-char)
 target_compile_options(imgui PRIVATE -fsigned-char)
 
 nx_generate_nacp(OUTPUT ${CMAKE_BINARY_DIR}/undisputednx.nacp
-                 NAME "UFC Undisputed 2010" AUTHOR "UndisputedNX" VERSION "0.1.0")
+                 NAME "UFC Undisputed 2010" AUTHOR "Undisputed10NX" VERSION "0.1.0")
 nx_create_nro(undisputednx_nro TARGET undisputednx OUTPUT ${CMAKE_BINARY_DIR}/undisputednx.nro
               NACP ${CMAKE_BINARY_DIR}/undisputednx.nacp)

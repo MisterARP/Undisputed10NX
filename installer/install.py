@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""UndisputedNX web installer.
+"""Undisputed10NX web installer.
 
 Builds the UFC Undisputed 2010 (PSP) port for Nintendo Switch from the user's own ISO. This
 repository contains nothing from the game: the ISO is read on this PC, the EBOOT is decrypted here,

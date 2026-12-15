@@ -1,4 +1,4 @@
-# UndisputedNX - settings
+# Undisputed10NX - settings
 render_scale_handheld=2
 render_scale_docked=3
 show_fps=0
