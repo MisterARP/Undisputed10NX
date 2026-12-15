@@ -20,9 +20,10 @@ static pthread_cond_t s_flip_cv = PTHREAD_COND_INITIALIZER;
 // GL thread: wait until g_frames_presented != seen or hle_time_us() reaches deadline_us (no polling)
 void hle_wait_flip(uint32_t seen, uint64_t deadline_us) {
     pthread_mutex_lock(&s_flip_lock);
+    extern volatile int g_ui_pause;
     while (__atomic_load_n(&g_frames_presented, __ATOMIC_ACQUIRE) == seen) {
         uint64_t now = hle_time_us();
-        if (now >= deadline_us) break;
+        if (now >= deadline_us || g_ui_pause) break;  // the menu stops the guest clock: never wait on it
         struct timespec ts;
         clock_gettime(CLOCK_REALTIME, &ts);
         uint64_t ns = (uint64_t)ts.tv_nsec + (deadline_us - now) * 1000u;

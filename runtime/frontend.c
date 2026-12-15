@@ -266,7 +266,8 @@ static void frame(void) {
 
     if (glc) {
         glr_set_scale(gpu_render_scale());
-        if (hle_vblank_locked() && g_swap_end_us) {
+        extern volatile int g_ui_pause;
+        if (hle_vblank_locked() && g_swap_end_us && !g_ui_pause) {
             // F2.3: the guest vblank fired at the end of our swap and the game flips right after it. Give it
             // up to 4 ms to do so before we read g_display, or we show the previous image again (measured on
             // PC: 8-15 repeated images per second without this wait).
