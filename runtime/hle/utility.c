@@ -225,6 +225,36 @@ static uint32_t do_erase(uint32_t p, int whole) {
     return 0;
 }
 
+// LIST: the saves of this game whose name matches the pattern (a '*' at the end is a wildcard)
+static uint32_t do_list(uint32_t p) {
+    uint32_t info = mem_r32(p + 0x5F4);
+    if (!info) return 0;
+    uint32_t max = mem_r32(info), arr = mem_r32(info + 8), n = 0;
+    char game[14] = {0}, pat[21] = {0};
+    memcpy(game, host(p + 0x3C), 13);
+    memcpy(pat, host(p + 0x4C), 20);
+    char *star = strchr(pat, '*');
+    size_t plen = star ? (size_t)(star - pat) : strlen(pat), glen = strlen(game);
+    DIR *d = opendir("ms0/PSP/SAVEDATA");
+    struct dirent *de;
+    while (d && (de = readdir(d))) {
+        const char *nm = de->d_name;
+        if (strncmp(nm, game, glen)) continue;
+        const char *sv = nm + glen;
+        if (star ? strncmp(sv, pat, plen) : strcmp(sv, pat)) continue;
+        if (n < max && arr) {
+            uint32_t e = arr + n * 72;
+            memset(host(e), 0, 72);
+            mem_w32(e, 0x11FF);  // directory
+            snprintf((char *)host(e + 52), 20, "%s", sv);
+        }
+        n++;
+    }
+    if (d) closedir(d);
+    mem_w32(info + 4, n < max ? n : max);
+    return 0;
+}
+
 static void savedata_run(uint32_t p) {
     uint32_t mode = mem_r32(p + 0x30), r;
     char game[14] = {0}, name[21] = {0}, file[14] = {0};
@@ -241,6 +271,7 @@ static void savedata_run(uint32_t p) {
     case 19: case 20: r = do_erase(p, 0); break;
     case 10: case 21: r = do_erase(p, 1); break;
     case 22: r = do_getsize(p); break;
+    case 11: r = do_list(p); break;
     default: r = 0; break;
     }
     fprintf(stderr, "savedata: mode %u %s%s/%s -> %08X (size %u)\n", mode, game, name, file, r, mem_r32(p + 0x7C));
