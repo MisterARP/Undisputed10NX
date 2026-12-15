@@ -2,6 +2,7 @@
 // packets through its own callback; packets are demuxed as they arrive into a
 // video elementary stream (H.264, decoded with FFmpeg in avc.c) and ATRAC3+
 // audio frames. Ring space is given back as the video is consumed.
+#include <stdio.h>
 #include <stdlib.h>
 
 #include "hle.h"
@@ -102,6 +103,24 @@ static void release_packets(void) {
     }
 }
 
+// Diagnostics: one [MPEG] line every 2 s while a movie plays (to find where playback stalls).
+static struct { uint32_t put_calls, put_pkts, put_short, avc_ok, avc_nodata, dec_ok, dec_none, at_ok, at_nodata; } g_md;
+uint64_t hle_time_us(void);
+static void mpeg_diag(void) {
+    static uint64_t last;
+    uint64_t now = hle_time_us();
+    if (now - last < 2000000) return;
+    last = now;
+    fprintf(stderr, "[MPEG] put=%u/%upkt short=%u | avc ok=%u nodata=%u | dec ok=%u none=%u | atrac ok=%u nodata=%u | "
+                    "ring free=%u/%u wr=%u rd=%u | fifo v=%u a=%u | pend=%u pts=%llu\n",
+            g_md.put_calls, g_md.put_pkts, g_md.put_short, g_md.avc_ok, g_md.avc_nodata, g_md.dec_ok, g_md.dec_none,
+            g_md.at_ok, g_md.at_nodata, g_ring ? mem_r32(g_ring + RB_FREE) : 0, g_ring ? mem_r32(g_ring + RB_PACKETS) : 0,
+            g_ring ? mem_r32(g_ring + RB_WRITTEN) : 0, g_ring ? mem_r32(g_ring + RB_READ) : 0,
+            (unsigned)(g_video.w - g_video.r), (unsigned)(g_audio.w - g_audio.r), g_pkt_head - g_pkt_tail,
+            (unsigned long long)g_pts);
+    memset(&g_md, 0, sizeof g_md);
+}
+
 static uint32_t be32(uint32_t a) { return __builtin_bswap32(mem_r32(a)); }
 
 void sceMpegInit(Ctx *c) { RET(0); }
@@ -185,6 +204,8 @@ void sceMpegRingbufferPut(Ctx *c) {
     uint32_t free_ = mem_r32(rb + RB_FREE);
     if (want > free_) want = free_;
     uint32_t added = 0;
+    g_md.put_calls++;
+    mpeg_diag();
     while (want > 0) {
         uint32_t wpos = mem_r32(rb + RB_WRITTEN) % total;
         uint32_t chunk = total - wpos < want ? total - wpos : want;
@@ -203,8 +224,9 @@ void sceMpegRingbufferPut(Ctx *c) {
         mem_w32(rb + RB_FREE, mem_r32(rb + RB_FREE) - (uint32_t)got);
         added += (uint32_t)got;
         want -= (uint32_t)got;
-        if ((uint32_t)got < chunk) break;
+        if ((uint32_t)got < chunk) { g_md.put_short++; break; }
     }
+    g_md.put_pkts += added;
     RET(added);
 }
 
@@ -235,9 +257,13 @@ void sceMpegGetAvcAu(Ctx *c) {
             mem_w32(g_ring + RB_FREE, mem_r32(g_ring + RB_FREE) + n);
             mem_w32(g_ring + RB_READ, mem_r32(g_ring + RB_READ) + n);
         }
+        g_md.avc_nodata++;
+        mpeg_diag();
         RET(MPEG_ERR_NO_DATA);
         return;
     }
+    g_md.avc_ok++;
+    mpeg_diag();
     g_pts += 3003;  // 29.97 fps in 90 kHz units
     write_au(ARG(2));
     if (ARG(3)) mem_w32(ARG(3), 0);
@@ -262,10 +288,12 @@ void sceMpegGetAtracAu(Ctx *c) {
         g_at_pending = 1;
         write_au_ts(ARG(2), g_apts);
         g_apts += 4180;  // 2048 samples at 44.1 kHz
+        g_md.at_ok++;
         if (ARG(3)) mem_w32(ARG(3), 0);
         RET(0);
         return;
     }
+    g_md.at_nodata++;
     RET(MPEG_ERR_NO_DATA);
 }
 
@@ -273,6 +301,8 @@ void sceMpegGetAtracAu(Ctx *c) {
 void sceMpegAvcDecode(Ctx *c) {
     uint32_t dst = mem_r32(ARG(3));
     int ok = avc_decode(dst, (int)ARG(2), g_pixel_mode);
+    if (ok) g_md.dec_ok++;
+    else g_md.dec_none++;
     if (ARG(4)) mem_w32(ARG(4), (uint32_t)ok);
     RET(0);
 }
