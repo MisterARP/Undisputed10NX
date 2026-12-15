@@ -90,6 +90,8 @@ static void buf_append(char *buf, size_t cap, size_t *pos, const char *fmt, ...)
 }
 
 static void write_crash_file(const char *text, size_t len) {
+    (void)write(2, text, len);  // stderr: the PC too, when launched with nxlink (tools/devkitnx)
+    (void)write(2, "[AT] fail crash\n", 16);
     int fd = open(TKDR_CRASH_LOG_PATH, O_WRONLY | O_CREAT | O_APPEND, 0666);
     if (fd >= 0) {
         (void)write(fd, text, len);
