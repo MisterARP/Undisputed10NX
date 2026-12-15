@@ -180,6 +180,22 @@ static RecompFunc find_func(uint32_t addr) {
 
 void recomp_trap(Ctx *c, uint32_t pc, const char *why) {
     fprintf(stderr, "TRAP at %08X: %s (ra=%08X sp=%08X)\n", pc, why, c->r[31], c->r[29]);
+    for (int k = 0; k < 32; k += 4)
+        fprintf(stderr, "  r%-2d=%08X r%-2d=%08X r%-2d=%08X r%-2d=%08X\n", k, c->r[k], k + 1, c->r[k + 1], k + 2,
+                c->r[k + 2], k + 3, c->r[k + 3]);
+    for (int k = 4; k <= 25; k++) {  // objects in argument/saved registers: their first words (vtable)
+        uint32_t a = c->r[k] & 0x1FFFFFFFu;
+        if (k > 7 && k < 16) continue;
+        if (a >= 0x08800000u && a < 0x0A000000u - 16) {
+            uint32_t v = mem_r32(a);
+            fprintf(stderr, "  [r%d]=%08X %08X %08X %08X", k, v, mem_r32(a + 4), mem_r32(a + 8), mem_r32(a + 12));
+            if ((v & 0x1FFFFFFFu) >= 0x08800000u && (v & 0x1FFFFFFFu) < 0x0A000000u - 32)
+                fprintf(stderr, " | vt %08X %08X %08X %08X %08X %08X", mem_r32(v), mem_r32(v + 4), mem_r32(v + 8),
+                        mem_r32(v + 12), mem_r32(v + 16), mem_r32(v + 20));
+            fputc('\n', stderr);
+        }
+    }
+    fprintf(stderr, "  overlay=%08X id=%u\n", mem_r32(0x08D75A80), mem_r32(0x08D75A84));
     fprintf(stderr, "[AT] fail TRAP %08X\n", pc);
     exit(1);
 }
