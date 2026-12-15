@@ -238,6 +238,7 @@ void sceKernelReferSemaStatus(Ctx *c);
 void sceKernelRegisterSubIntrHandler(Ctx *c);
 void sceKernelReleaseSubIntrHandler(Ctx *c);
 void sceKernelEnableSubIntr(Ctx *c);
+void sceKernelDisableSubIntr(Ctx *c);
 void sceKernelStopUnloadSelfModuleWithStatus(Ctx *c);
 void sceKernelSetCompiledSdkVersion600_602(Ctx *c);
 void sceKernelIcacheInvalidateAll(Ctx *c);
@@ -324,6 +325,7 @@ const HleEntry g_hle_table[] = {
     {"sceKernelRegisterSubIntrHandler", sceKernelRegisterSubIntrHandler},
     {"sceKernelReleaseSubIntrHandler", sceKernelReleaseSubIntrHandler},
     {"sceKernelEnableSubIntr", sceKernelEnableSubIntr},
+    {"sceKernelDisableSubIntr", sceKernelDisableSubIntr},
     {"sceKernelStopUnloadSelfModuleWithStatus", sceKernelStopUnloadSelfModuleWithStatus},
     {"sceKernelSetCompiledSdkVersion600_602", sceKernelSetCompiledSdkVersion600_602},
     {"sceKernelIcacheInvalidateAll", sceKernelIcacheInvalidateAll},
@@ -609,4 +611,4 @@ const HleEntry g_hle_table[] = {
     {"sceUtilityUnloadNetModule", sceUtilityUnloadNetModule},
     {"sceWlanGetSwitchState", sceWlanGetSwitchState},
 };
-const unsigned g_hle_table_count = 302;
+const unsigned g_hle_table_count = 303;

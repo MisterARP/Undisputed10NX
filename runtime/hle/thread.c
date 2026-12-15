@@ -193,6 +193,8 @@ static void start_host(Thread *t) {
 
 // Guest interrupt handlers (GE callbacks) run inside HLE calls; no thread
 // switch may happen until they return.
+void hle_subintr_vblank(void);
+void hle_run_subintr(Ctx *c);
 static int g_in_intr;
 void hle_intr_enter(void) { g_in_intr++; }
 void hle_intr_leave(void) { g_in_intr--; }
@@ -265,6 +267,7 @@ static void reschedule(Thread *self) {
     for (;;) {
         gpu_run_interrupts(&self->ctx);  // GE finish/signal callbacks
         events_locked();
+        hle_run_subintr(&self->ctx);  // vblank sub-interrupt handlers
         Thread *next = pick_next();
         if (next) {
             if (next == self) {
@@ -414,6 +417,7 @@ static void events_locked(void) {
         tkdr_switch_diag_note_core(NX_ROLE_GUEST);
 #endif
         wake_waiters(W_VBLANK, 0, 0);
+        hle_subintr_vblank();
     }
     FOR_EACH_THREAD(t) {
         if (t->status == ST_WAITING && t->wait_type == W_GPU && !gpu_busy(t->wait_id)) make_ready(t, 0);
@@ -1046,4 +1050,25 @@ void sched_dump(void) {
                 t->h.name, t->status, t->prio, t->wait_type < 9 ? wn[t->wait_type] : "?", t->wait_id, t->wait_a,
                 t->wait_b, t->ctx.r[31]);
     }
+}
+
+// SceKernelSemaInfo: size, name[32], attr, initCount, currentCount, maxCount, numWaitThreads
+void sceKernelReferSemaStatus(Ctx *c) {
+    Sema *s = obj_get((int)ARG(0), OBJ_SEMA);
+    if (!s) { RET(SCE_KERNEL_ERROR_UNKNOWN_SEMID); return; }
+    uint32_t info = ARG(1);
+    int waiting = 0;
+    FOR_EACH_THREAD(t) {
+        if (t->status == ST_WAITING && t->wait_type == W_SEMA && t->wait_id == (int)ARG(0)) waiting++;
+    }
+    if (info) {
+        mem_w32(info, 56);
+        for (int k = 0; k < 32; k++) mem_w8(info + 4 + k, (uint8_t)s->h.name[k]);
+        mem_w32(info + 36, s->h.attr);
+        mem_w32(info + 40, (uint32_t)s->count);
+        mem_w32(info + 44, (uint32_t)s->count);
+        mem_w32(info + 48, (uint32_t)s->max);
+        mem_w32(info + 52, (uint32_t)waiting);
+    }
+    RET(0);
 }

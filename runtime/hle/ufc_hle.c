@@ -111,23 +111,52 @@ void sceKernelCheckCallback(Ctx *c) { RET(0); }
 void sceKernelGetThreadExitStatus(Ctx *c) { RET(0); }
 void sceKernelGetThreadStackFreeSize(Ctx *c) { RET(0x4000); }
 void sceKernelRotateThreadReadyQueue(Ctx *c) { RET(0); }
-void sceKernelReferSemaStatus(Ctx *c) {
-    // SceKernelSemaInfo: size, name[32], attr, initCount, currentCount, maxCount, numWaitThreads
-    uint32_t info = ARG(1);
-    if (info) {
-        mem_w32(info + 0, 56);
-        for (int k = 0; k < 32; k++) mem_w8(info + 4 + k, 0);
-        mem_w32(info + 36, 0);
-        mem_w32(info + 40, 1);
-        mem_w32(info + 44, 1);
-        mem_w32(info + 48, 1);
-        mem_w32(info + 52, 0);
-    }
+// Sub-interrupt handlers. Only the vblank interrupt (30) fires here: the game signals its frame
+// semaphore from it. The scheduler runs pending handlers on the current guest thread, below its stack.
+#define INTR_VBLANK 30
+#define MAX_SUB 16
+static struct { uint32_t fn, arg; int enabled; } g_sub[MAX_SUB];
+static volatile int g_vblank_pending;
+void hle_intr_enter(void);
+void hle_intr_leave(void);
+void call_indirect(Ctx *c, uint32_t addr);
+
+void sceKernelRegisterSubIntrHandler(Ctx *c) {
+    if (ARG(0) != INTR_VBLANK || ARG(1) >= MAX_SUB) { RET(0); return; }
+    g_sub[ARG(1)].fn = ARG(2);
+    g_sub[ARG(1)].arg = ARG(3);
     RET(0);
 }
-void sceKernelRegisterSubIntrHandler(Ctx *c) { RET(0); }
-void sceKernelReleaseSubIntrHandler(Ctx *c) { RET(0); }
-void sceKernelEnableSubIntr(Ctx *c) { RET(0); }
+void sceKernelReleaseSubIntrHandler(Ctx *c) {
+    if (ARG(0) == INTR_VBLANK && ARG(1) < MAX_SUB) g_sub[ARG(1)].fn = 0, g_sub[ARG(1)].enabled = 0;
+    RET(0);
+}
+void sceKernelEnableSubIntr(Ctx *c) {
+    if (ARG(0) == INTR_VBLANK && ARG(1) < MAX_SUB) g_sub[ARG(1)].enabled = 1;
+    RET(0);
+}
+void sceKernelDisableSubIntr(Ctx *c) {
+    if (ARG(0) == INTR_VBLANK && ARG(1) < MAX_SUB) g_sub[ARG(1)].enabled = 0;
+    RET(0);
+}
+
+void hle_subintr_vblank(void) { g_vblank_pending = 1; }  // scheduler, big lock held
+
+void hle_run_subintr(Ctx *c) {  // scheduler, big lock held, on a guest thread
+    if (!g_vblank_pending) return;
+    g_vblank_pending = 0;
+    for (int k = 0; k < MAX_SUB; k++) {
+        if (!g_sub[k].fn || !g_sub[k].enabled) continue;
+        Ctx tmp = *c;
+        tmp.r[4] = k;
+        tmp.r[5] = g_sub[k].arg;
+        tmp.r[29] = (c->r[29] - 0x800) & ~15u;
+        tmp.r[31] = 0;
+        hle_intr_enter();
+        call_indirect(&tmp, g_sub[k].fn);
+        hle_intr_leave();
+    }
+}
 void sceKernelStopUnloadSelfModuleWithStatus(Ctx *c) { RET(0); }
 void sceKernelSetCompiledSdkVersion600_602(Ctx *c) { RET(0); }
 void sceKernelIcacheInvalidateAll(Ctx *c) { RET(0); }
