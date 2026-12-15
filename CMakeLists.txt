@@ -70,6 +70,10 @@ target_include_directories(undisputednx PRIVATE runtime runtime/gpu nx/switch nx
                            ${NX_SDL2_INCLUDE_DIRS} ${NX_GLESV2_INCLUDE_DIRS} ${NX_FFMPEG_INCLUDE_DIRS})
 target_link_libraries(undisputednx PRIVATE at3 imgui ${NX_FFMPEG_LDFLAGS} ${NX_SDL2_LDFLAGS} ${NX_GLESV2_LDFLAGS}
                       EGL glapi drm_nouveau stdc++ nx pthread m)
+# the 100% save built into the .nro (runtime/hle/save100.c)
+target_compile_definitions(undisputednx PRIVATE SAVE100_DIR="${CMAKE_SOURCE_DIR}/assets/save100/ULES014100000")
+set_property(SOURCE runtime/hle/save100.c APPEND PROPERTY OBJECT_DEPENDS
+             ${CMAKE_SOURCE_DIR}/assets/save100/ULES014100000/SYSTEM.BIN)
 # generated code relies on wrapping arithmetic and unaligned memcpy
 target_compile_options(undisputednx PRIVATE -fwrapv -fno-strict-aliasing -fsigned-char -ffp-contract=off
                        -Wno-unused-label -Wno-unused-variable)

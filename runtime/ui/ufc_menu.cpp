@@ -229,6 +229,7 @@ void tkdr_switch_set_mode_scales(int handheld, int docked);
 void tkdr_switch_get_mode_scales(int *handheld, int *docked);
 extern float g_nx_stat_cpu_pct, g_nx_stat_gpu_pct;
 const char *savedata_root(void);
+int save100_install(void);
 }
 
 static int s_fps_mode;  // 0 off, 1 fps, 2 fps + cpu + gpu
@@ -474,11 +475,12 @@ static void cheats_section(bool first_frame) {
     if (toggle_row("save100", T(S_SAVE100), T(S_SAVE100_HELP), s100)) {
         s100 = !s100;
         cfg_set("save_100", s100 ? "1" : "0");
+        if (s100) save100_install();  // built into the .nro: nothing to copy by hand
     }
     bool have = dir_has_entries("ms0/PSP/SAVEDATA_100");
     ImGui::Indent(14.f);
-    if (have) ImGui::TextColored(ImVec4(0.45f, 0.85f, 0.45f, 1.f), "%s", T(S_SAVE100_FOUND));
-    else ImGui::TextColored(ImVec4(1.f, 0.75f, 0.3f, 1.f), "%s", T(S_SAVE100_MISSING));
+    if (s100 && have) ImGui::TextColored(ImVec4(0.45f, 0.85f, 0.45f, 1.f), "%s", T(S_SAVE100_FOUND));
+    else if (s100) ImGui::TextColored(ImVec4(1.f, 0.75f, 0.3f, 1.f), "%s", T(S_SAVE100_MISSING));
     ImGui::Unindent(14.f);
     ImGui::Separator();
     help_text(T(S_CHEATS_INTRO));

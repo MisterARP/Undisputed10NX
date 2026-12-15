@@ -36,6 +36,8 @@ const char *savedata_root(void) {
     if (!root) {
         const char *e = getenv("save_100");
         root = (e && e[0] == '1') ? "ms0/PSP/SAVEDATA_100" : "ms0/PSP/SAVEDATA";
+        int save100_install(void);
+        if (e && e[0] == '1') save100_install();
         fprintf(stderr, "[nx] savedata folder: %s\n", root);
     }
     return root;
