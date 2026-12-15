@@ -51,7 +51,7 @@ static void cpu_clock_apply(void) {
     u32 now = 0;
     clkrstGetClockRate(&s_cpu_clk, &now);
     s_cpu_clk_set = R_SUCCEEDED(rc);
-    fprintf(stderr, "[nx] CPU %u MHz -> %ld MHz pedido, ahora %u MHz (rc=0x%X)\n", s_cpu_prev_hz / 1000000u, mhz,
+    fprintf(stderr, "[nx] CPU %u MHz -> %ld MHz requested, now %u MHz (rc=0x%X)\n", s_cpu_prev_hz / 1000000u, mhz,
             now / 1000000u, (unsigned)rc);
 }
 

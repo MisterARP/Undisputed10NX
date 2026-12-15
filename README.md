@@ -10,9 +10,10 @@ as a `.nro`, linked against an HLE runtime that replaces the PSP's firmware, GPU
 > or audio. You need your own copy. The installer builds the port on your PC from it, and what it builds is
 > for your console only: do not share it.
 
-> [!WARNING]
-> **Status: in development, not yet playable.** The installer, extraction and executable analysis work;
-> the Switch runtime and the `.nro` are under construction. See [docs/ROADMAP.md](docs/ROADMAP.md).
+> [!NOTE]
+> **Status: playable, still in development.** Exhibition and Career mode (cutscenes and fights) run on a real
+> Switch with audio, at stock CPU/GPU/memory clocks (no overclock needed). See [Current status](#current-status)
+> and [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Supported edition
 
@@ -22,9 +23,29 @@ as a `.nro`, linked against an HLE runtime that replaces the PSP's firmware, GPU
 
 UFC Undisputed 3 was never released for PSP: the only PSP entry is the 2010 one.
 
+## Current status
+
+What works:
+
+- Boot, main menu and intro videos with audio.
+- **Exhibition** fights, with no graphics or audio glitches.
+- **Career** mode: cutscenes and fights.
+- Saving and loading (Memory Stick savedata), tutorial.
+- 2× / 3× internal resolution (handheld / docked), Joy-Con and Pro Controller, two players.
+
+Known issues:
+
+- Brief line artifacts in some cutscenes (fix being tested).
+- Overlapping text in the Career menu.
+- The "Use game data" option is not saved, so game data cannot be installed.
+- Create a Fighter freezes when you go back.
+- Some videos are cut short.
+- Performance still needs work; a deko3d renderer is planned.
+
 ## Installation (web installer)
 
-You need Windows 10 or 11, Python 3.11 or newer, about 4 GB of free space and your ISO.
+You need Windows 10 or 11, Python 3.11 or newer, [devkitPro](https://devkitpro.org) (with `switch-dev`,
+`switch-sdl2`, `switch-mesa` and `switch-ffmpeg`), about 4 GB of free space and your ISO.
 
 1. Download this repository (**Code → Download ZIP** button) and unzip it.
 2. Double-click **`Install UndisputedNX.bat`**. A page opens in your browser, served only from your
@@ -58,14 +79,24 @@ sdmc:/switch/undisputednx/
 Launch it from hbmenu in **application mode** (hold **R** while opening any installed game). In applet mode
 (from the Album) there is not enough memory.
 
+### Settings (`config.txt`)
+
+| Key | Default | Meaning |
+|---|---|---|
+| `render_scale_handheld` | `2` | internal resolution multiplier in handheld mode |
+| `render_scale_docked` | `3` | internal resolution multiplier when docked |
+| `show_fps` | `0` | `1` shows an FPS counter |
+| `language` | `es` | game language: `es`, `en`, `fr`, `de`, `it` |
+| `cpu_mhz` | `0` | CPU clock in MHz; `0` keeps the stock 1020 MHz (higher values overclock and use more battery) |
+
 ## Layout
 
 ```text
-installer/   local web installer (install.py + ui.html) and data for the supported edition
+installer/   local installer (install.py + ui.html), browser installer (web/, in progress) and edition data
 tools/       game format tools (ppk.py)
 recomp/      Allegrex → C static recompiler
 runtime/     PSP HLE runtime (threads, I/O, GE → OpenGL ES, ATRAC3+/SAS audio)
-nx/          Switch layer (libnx) and .nro build script
+nx/          Switch layer (libnx), game-specific glue (nx/game) and .nro build script
 docs/        formats, executable analysis and roadmap
 ```
 
