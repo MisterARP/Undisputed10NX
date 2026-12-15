@@ -48,13 +48,16 @@ def main(main_elf, ov_path, out):
     phdrs.append((1, off, h["load"], h["load"], len(ov), len(ov) + h["bss"], 7, 16))
     off += len(ov)
 
-    names = b"\0.text\0.lib.stub\0.shstrtab\0"
+    names = b"\0.text\0.lib.stub\0.shstrtab\0.data\0.ctors\0"
     sh_off = (off + len(names) + 3) & ~3
     sections = [
         (0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
         (1, 1, 6, h["load"] + HDR, phdrs[-1][1] + HDR, h["text"], 0, 0, 4, 0),
         (7, 1, 2, stub[3], stub[4] - loads[0][1] + phdrs[0][1], stub[5], 0, 0, 4, 0),
         (17, 3, 0, 0, off, len(names), 0, 0, 1, 0),
+        # the data part: static constructors live here, listed by the header's constructor table
+        (27, 1, 3, h["load"] + HDR + h["text"], phdrs[-1][1] + HDR + h["text"], h["data"], 0, 0, 4, 0),
+        (33, 1, 3, h["ctor"], phdrs[-1][1] + h["ctor"] - h["load"], h["dtor"] - h["ctor"], 0, 0, 4, 0),
     ]
     entry = h["load"] + HDR  # ctor/dtor point at tables in the data part, not at code
     ehdr = bytearray(52)

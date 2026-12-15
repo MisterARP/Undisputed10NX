@@ -50,6 +50,14 @@ def data_constructors(img):
     if sec is None:
         return []
     lo, hi = sec.addr, sec.addr + sec.size
+    ctors = img.sections.get(".ctors")
+    if ctors is not None:  # an overlay: its header gives the table
+        ptrs = [img.u32(a) for a in range(ctors.addr, ctors.addr + ctors.size, 4)]
+        ptrs = sorted({v for v in ptrs if lo <= v < hi and not v & 3})
+        if not ptrs:
+            return []
+        data_constructors.table = ctors.addr
+        return ptrs
     is_prologue = lambda a: lo <= a < hi and not a & 3 and img.u32(a) >> 16 == 0x27BD and img.u32(a) & 0x8000
     best, run = [], []
     for a in range(lo, hi, 4):
