@@ -1,4 +1,4 @@
-<h1 align=center>UndisputedNX</h1>
+<h1 align=center>Undisputed10NX</h1>
 
 <p align=center><b>UFC Undisputed 2010 (PSP) as native homebrew for Nintendo Switch.</b></p>
 
