@@ -94,8 +94,11 @@ static int parse_header(Atrac *a, const uint8_t *h, uint32_t avail) {
     // decoder delay plus the encoder's own offset
     a->skip = sample_offset + (a->plus ? 368 : 69);
     if (a->loop_start >= 0) {
-        a->loop_start -= a->skip;
+        // a loop that starts inside the decoder delay starts at sample 0 (it was left negative, which
+        // read as "no loop": SetLoopNum failed and the crowd track stopped instead of looping)
+        a->loop_start = a->loop_start > a->skip ? a->loop_start - a->skip : 0;
         a->loop_end -= a->skip;
+        if (a->loop_end < a->loop_start) a->loop_end = a->loop_start;
     }
     a->dec = atrac_dec_new(a->plus, a->channels, a->bpf, extra, extra_size);
     return a->dec ? 0 : -1;
