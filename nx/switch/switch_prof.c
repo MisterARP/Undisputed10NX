@@ -39,6 +39,41 @@ static uint64_t s_failed = 0;
 static Result s_first_fail_rc = 0;
 static const char *s_first_fail_op = NULL;
 
+// UndisputedNX: log mode (TKDR_PROF=log, the default for now): no file; a histogram of sampled PCs
+// (16-byte buckets of the .nro text) whose top entries go to the console log every 10 s. Symbolize them on
+// the PC with aarch64-none-elf-addr2line -f -e work/build/undisputednx.elf 0x<off>.
+static int s_log_mode;
+#define HIST_N 8192u
+static uint32_t s_hist_key[HIST_N], s_hist_cnt[HIST_N];
+static uint32_t s_hist_total, s_hist_out;
+static void hist_add(uint32_t off) {
+    if (off == PROF_OUTSIDE) { s_hist_out++; s_hist_total++; return; }
+    uint32_t k = off >> 4, h = (k * 2654435761u) & (HIST_N - 1);
+    for (uint32_t n = 0; n < HIST_N; n++, h = (h + 1) & (HIST_N - 1)) {
+        if (s_hist_cnt[h] && s_hist_key[h] != k) continue;
+        s_hist_key[h] = k;
+        s_hist_cnt[h]++;
+        s_hist_total++;
+        return;
+    }
+}
+static void hist_print(void) {
+    if (!s_hist_total) return;
+    fprintf(stderr, "[PROF-TOP] %u samples (%u outside the .nro)", s_hist_total, s_hist_out);
+    for (int r = 0; r < 40; r++) {
+        uint32_t best = 0, bi = 0;
+        for (uint32_t i = 0; i < HIST_N; i++)
+            if (s_hist_cnt[i] > best) { best = s_hist_cnt[i]; bi = i; }
+        if (!best) break;
+        fprintf(stderr, " %X:%u", s_hist_key[bi] << 4, best);
+        s_hist_cnt[bi] = 0;
+    }
+    fputc('\n', stderr);
+    fflush(stderr);
+    for (uint32_t i = 0; i < HIST_N; i++) s_hist_cnt[i] = 0;
+    s_hist_total = s_hist_out = 0;
+}
+
 static uint32_t to_text_off(uint64_t addr) {
     if (s_text_start && addr >= (uint64_t)s_text_start && addr < (uint64_t)s_text_end) {
         return (uint32_t)(addr - (uint64_t)s_text_start);
@@ -85,7 +120,8 @@ static void prof_sample(Handle h) {
         return;
     }
     (void)rc_resume;
-    push_pair(to_text_off(ctx.pc.x), to_text_off(ctx.lr));
+    if (s_log_mode) hist_add(to_text_off(ctx.pc.x));
+    else push_pair(to_text_off(ctx.pc.x), to_text_off(ctx.lr));
     s_samples++;
 }
 
@@ -101,8 +137,12 @@ static void prof_main(void *arg) {
         svcSleepThread(PROF_PERIOD_NS);
         uint64_t now = armGetSystemTick();
         if (now >= next_mark) {
-            prof_flush();
-            push_pair(PROF_MARK, secs++);
+            if (s_log_mode) {
+                if (++secs % 10 == 0) hist_print();
+            } else {
+                prof_flush();
+                push_pair(PROF_MARK, secs++);
+            }
             next_mark += freq;
         }
         Handle h = (Handle)tkdr_switch_diag_role_handle(s_role, 0);
@@ -125,12 +165,15 @@ void tkdr_switch_prof_start(void) {
     // Release 1.0 (G30): off unless TKDR_PROF=1 in config.txt (it writes profile.bin to the SD
     // and costs CPU on the GL core). The old noprofile.txt switch is gone: off is the default.
     const char *env = getenv("TKDR_PROF");
-    if (!env || env[0] != '1') {
+    if (!env) env = "log";  // UndisputedNX: performance work in progress
+    s_log_mode = env[0] == 'l';
+    if (!env || (env[0] != '1' && !s_log_mode)) {
         fprintf(stderr, "[PROF] off (TKDR_PROF=1 in config.txt turns it on)\n");
         return;
     }
 
     const char *role = getenv("TKDR_PROF_ROLE");
+    if (!role && s_log_mode) role = "guest";
     // G34: TKDR_PROF_ROLE=guest samples the game's thread (core 0) from core 1: where a guest hang spins
     s_role = (role && role[0] == 'g' && role[1] == 'e') ? NX_ROLE_GE
              : (role && role[0] == 'g' && role[1] == 'u') ? NX_ROLE_GUEST
@@ -146,8 +189,8 @@ void tkdr_switch_prof_start(void) {
         s_text_end = (uintptr_t)(mi.addr + mi.size);
     }
 
-    s_file = fopen(PROF_PATH, "wb");
-    if (!s_file) {
+    s_file = s_log_mode ? NULL : fopen(PROF_PATH, "wb");
+    if (!s_file && !s_log_mode) {
         fprintf(stderr, "[PROF] error abriendo %s\n", PROF_PATH);
         return;
     }
@@ -163,7 +206,7 @@ void tkdr_switch_prof_start(void) {
     if (R_SUCCEEDED(rc)) rc = threadStart(&s_thread);
     if (R_FAILED(rc)) {
         fprintf(stderr, "[PROF] threadCreate/Start failed rc=0x%X\n", (unsigned)rc);
-        fclose(s_file);
+        if (s_file) fclose(s_file);
         s_file = NULL;
         return;
     }
