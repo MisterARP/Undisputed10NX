@@ -231,8 +231,8 @@ uint32_t tkdr_switch_nav_buttons(void) {
     if (k & (HidNpadButton_Down | HidNpadButton_StickLDown)) m |= TKDR_NAV_DOWN;
     if (k & (HidNpadButton_Left | HidNpadButton_StickLLeft)) m |= TKDR_NAV_LEFT;
     if (k & (HidNpadButton_Right | HidNpadButton_StickLRight)) m |= TKDR_NAV_RIGHT;
-    if (k & HidNpadButton_A) m |= TKDR_NAV_OK;
-    if (k & HidNpadButton_B) m |= TKDR_NAV_BACK;
+    if (k & HidNpadButton_B) m |= TKDR_NAV_OK;  // as in the game: B confirms (the PSP cross), A goes back
+    if (k & HidNpadButton_A) m |= TKDR_NAV_BACK;
     if (k & HidNpadButton_X) m |= TKDR_NAV_X;
     if (k & HidNpadButton_Y) m |= TKDR_NAV_Y;
     if (k & (HidNpadButton_L | HidNpadButton_ZL | HidNpadButton_AnySL)) m |= TKDR_NAV_L;

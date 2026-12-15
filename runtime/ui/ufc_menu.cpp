@@ -816,7 +816,7 @@ void ufc_menu_draw(bool *open, int tab_step, bool back_pressed) {
         else if (s_restart_pending) ImGui::TextColored(ImVec4(1.f, 0.75f, 0.3f, 1.f), "%s", T(S_RESTART_PENDING));
         else ImGui::NewLine();
         char hints[256];
-        snprintf(hints, sizeof hints, "\xEE\x82\xA0 %s     \xEE\x82\xA1 %s     \xEE\x82\xA4\xEE\x82\xA5 %s     \xEE\x82\xA7 %s",
+        snprintf(hints, sizeof hints, "\xEE\x82\xA1 %s     \xEE\x82\xA0 %s     \xEE\x82\xA4\xEE\x82\xA5 %s     \xEE\x82\xA7 %s",
                  s_section == 0 || s_section == 3 ? T(S_HINT_CHANGE) : T(S_HINT_SELECT), T(S_HINT_CLOSE),
                  T(S_HINT_SECTION), T(S_HINT_CLOSE));
         ImVec2 hs = ImGui::CalcTextSize(hints);
