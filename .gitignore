@@ -18,3 +18,5 @@ generated/
 __pycache__/
 tools/webtc/work/
 tools/webtc/out/
+tools/webtools/work/
+tools/webtools/out/

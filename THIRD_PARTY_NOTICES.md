@@ -44,3 +44,10 @@
 - **PPSSPP** (`recomp/nids.json` public PSP NID names)
   - License: GPL-2.0 or later.
   - Usage: Referenced strictly for public PSP system call NID names. No PPSSPP source code is included outside `third_party/at3_standalone`.
+
+## UndisputedNX web installer tools
+
+- `tools/webtools/prxdecrypt.cpp` and the `prxdecrypt.wasm` it builds use pspdecrypt (John-K, libkirk by draan,
+  PPSSPP decryption code): GPL-3.0-or-later. Source: https://github.com/John-K/pspdecrypt
+- `elf2nro.wasm` is built from switchbrew/switch-tools (ISC) and LZ4 (BSD-2-Clause).
+- `llvm.wasm` (clang + lld) is built from LLVM (Apache-2.0 WITH LLVM-exception) following YoWASP/clang.

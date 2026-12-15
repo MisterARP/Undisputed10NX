@@ -1,0 +1,16 @@
+# prxdecrypt.wasm y elf2nro.wasm para el instalador web. No usa nada del juego.
+name: webtools
+on:
+  workflow_dispatch:
+  push:
+    paths: [tools/webtools/**, .github/workflows/webtools.yml]
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tools/webtools/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: webtools
+          path: tools/webtools/out
