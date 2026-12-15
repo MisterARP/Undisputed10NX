@@ -156,11 +156,16 @@ class Program:
                 starts.setdefault(img.sections[s].addr, "section")
         starts.setdefault(img.entry, "entry")
         # functions reached only through pointers built at run time: `addiu sp, sp, -N` right after a
-        # `jr ra` and its delay slot starts a function
+        # `jr ra`, its delay slot and any alignment nops starts a function
         for lo, hi in self.ranges:
             for a in range(lo + 8, hi, 4):
                 w = img.u32(a)
-                if w >> 16 == 0x27BD and w & 0x8000 and img.u32(a - 8) == 0x03E00008:
+                if w >> 16 != 0x27BD or not w & 0x8000:
+                    continue
+                j = a - 4  # skip alignment nops back to the previous function's delay slot
+                while j > a - 20 and j >= lo and img.u32(j) == 0:
+                    j -= 4
+                if img.u32(j) == 0x03E00008 or img.u32(j - 4) == 0x03E00008:
                     starts.setdefault(a, "prologue")
         for a in self.ctor_starts:
             starts.setdefault(a, "ctor")
