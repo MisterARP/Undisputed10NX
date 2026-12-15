@@ -308,7 +308,10 @@ NET_UNAVAILABLE(sceNetAdhocPdpSend) NET_UNAVAILABLE(sceNetAdhocPdpRecv) NET_UNAV
 NET_UNAVAILABLE(sceNetAdhocPtpConnect) NET_UNAVAILABLE(sceNetAdhocPtpListen) NET_UNAVAILABLE(sceNetAdhocPtpAccept)
 NET_UNAVAILABLE(sceNetAdhocPtpSend) NET_UNAVAILABLE(sceNetAdhocPtpRecv) NET_UNAVAILABLE(sceNetAdhocPtpFlush)
 NET_UNAVAILABLE(sceNetAdhocPtpClose) NET_UNAVAILABLE(sceNetAdhocPollSocket) NET_UNAVAILABLE(sceNetAdhocGetPdpStat)
-NET_UNAVAILABLE(sceNetAdhocMatchingCreate) NET_UNAVAILABLE(sceNetAdhocMatchingStart)
+// Matching works locally, as on a PSP with nobody around: the context is made and started, no peer ever
+// shows up, and the player cancels the search (failing Create left the Ad-hoc screen stuck in its transition).
+void sceNetAdhocMatchingCreate(Ctx *c) { net_log("sceNetAdhocMatchingCreate", c, 1); RET(1); }
+NET_OK(sceNetAdhocMatchingStart)
 NET_UNAVAILABLE(sceNetAdhocMatchingSelectTarget)
 void sceNetAdhocMatchingGetPoolMaxAlloc(Ctx *c) { if (ARG(0)) mem_w32(ARG(0), 0); RET(0); }
 // (mac*, char*): "xx:xx:xx:xx:xx:xx"
