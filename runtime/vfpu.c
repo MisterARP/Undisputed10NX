@@ -205,6 +205,18 @@ static void op_vfpu0_1_3(Ctx *c, uint32_t pc, uint32_t op) {
             write_vec_d(c, d, 1, VD(op));
             return;
         }
+        case 5:  // vcrs.t: half of a cross product (the game subtracts the other half)
+            d[0] = s[1] * t[2];
+            d[1] = s[2] * t[0];
+            d[2] = s[0] * t[1];
+            write_vec_d(c, d, 3, VD(op));
+            eat_prefixes(c);
+            return;
+        case 6:  // vdet.p
+            d[0] = s[0] * t[1] - s[1] * t[0];
+            write_vec_d(c, d, 1, VD(op));
+            eat_prefixes(c);
+            return;
         default: return unimplemented(c, pc, op);
         }
     } else {  // 0x1B
@@ -405,6 +417,15 @@ static void op_vfpu9(Ctx *c, uint32_t pc, uint32_t op) {
     case 4:  // vocp
         for (int i = 0; i < n; i++) d[i] = 1.f - s[i];
         break;
+    case 5: {  // vsocp: (1-x, x) pairs, saturated; the result has twice the lanes
+        int on = n == 1 ? 2 : 4;
+        for (int i = 0; i < on / 2; i++) {
+            d[2 * i] = clampf(1.f - s[i], 0.f, 1.f);
+            d[2 * i + 1] = clampf(s[i], 0.f, 1.f);
+        }
+        write_vec_d(c, d, on, VD(op));
+        return;
+    }
     case 6: case 7: {  // vfad / vavg
         float sum = 0.f;
         for (int i = 0; i < n; i++) sum += s[i];
