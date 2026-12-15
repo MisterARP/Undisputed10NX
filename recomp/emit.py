@@ -378,6 +378,8 @@ def generate(elf_path, out_dir, per_file=400):
         fh.write(f"}};\nconst unsigned {sym('g_func_count')} = {len(funcs)};\n")
         if not PREFIX:  # imports, entry and image belong to the main executable
             fh.write(f"const uint32_t g_entry = {p.img.entry:#010x}u;\n")
+            fh.write(f"const uint32_t g_image_base = {p.img.base:#010x}u;\n")
+            fh.write(f"const uint32_t g_image_size = {len(p.img.mem):#x}u;\n")
             names = json.load(open(os.path.join(os.path.dirname(__file__), "nids.json")))
             fh.write("const ImportEntry g_imports[] = {\n")
             for a in sorted(p.stubs):

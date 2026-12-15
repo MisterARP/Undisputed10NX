@@ -1,0 +1,21 @@
+# Runtime precompilado para el instalador web (sin nada del juego) + prueba de enlace con lld.
+name: runtime
+on:
+  workflow_dispatch:
+  push:
+    paths: [runtime/**, nx/**, third_party/**, CMakeLists.txt, tools/bundle.sh, .github/workflows/runtime.yml]
+jobs:
+  bundle:
+    runs-on: ubuntu-24.04
+    container: devkitpro/devkita64:latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: dkp-pacman -Syu --noconfirm --needed switch-sdl2 switch-mesa switch-libdrm_nouveau || true
+      - run: |
+          cmake -S . -B rt -DCMAKE_TOOLCHAIN_FILE=$DEVKITPRO/cmake/Switch.cmake -DRUNTIME_ONLY=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build rt -j$(nproc)
+      - run: bash tools/bundle.sh rt bundle
+      - uses: actions/upload-artifact@v4
+        with:
+          name: runtime-bundle
+          path: bundle

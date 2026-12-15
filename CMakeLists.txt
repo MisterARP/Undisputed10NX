@@ -2,12 +2,17 @@
 project(undisputednx C CXX)
 set(CMAKE_CXX_STANDARD 17)
 
-# Output of the installer's recompile step (game-derived code: never commit)
-set(GEN_DIR "${CMAKE_SOURCE_DIR}/work/gen" CACHE PATH "Generated sources")
-include(${GEN_DIR}/sources.cmake)
-foreach(ov adhoc topmenu ingame1p cafcareer)
-    include(${GEN_DIR}/sources_${ov}.cmake)
-endforeach()
+# RUNTIME_ONLY: build just the game-free runtime archive for the web installer (CI), which links it
+# with the player's recompiled code in the browser. Otherwise: the full .nro from GEN_DIR.
+option(RUNTIME_ONLY "Build only libundisputednx_runtime.a (no game code)" OFF)
+if(NOT RUNTIME_ONLY)
+    # Output of the installer's recompile step (game-derived code: never commit)
+    set(GEN_DIR "${CMAKE_SOURCE_DIR}/work/gen" CACHE PATH "Generated sources")
+    include(${GEN_DIR}/sources.cmake)
+    foreach(ov adhoc topmenu ingame1p cafcareer)
+        include(${GEN_DIR}/sources_${ov}.cmake)
+    endforeach()
+endif()
 
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release)
@@ -34,6 +39,18 @@ target_include_directories(imgui PRIVATE ${NX_SDL2_INCLUDE_DIRS} ${NX_GLESV2_INC
 
 list(APPEND HLE_SOURCES nx/switch/switch_platform.c nx/switch/switch_crash.c nx/switch/switch_diag.c
      nx/switch/switch_pad.c nx/switch/switch_prof.c nx/game/ufc_game.c nx/game/overlays.c)
+if(RUNTIME_ONLY)
+    add_library(undisputednx_runtime STATIC runtime/main.c runtime/vfpu.c runtime/frontend.c runtime/perf_opts.c
+                ${HLE_SOURCES})
+    target_link_libraries(undisputednx_runtime PRIVATE at3 imgui)
+    target_include_directories(undisputednx_runtime PRIVATE runtime runtime/gpu nx/switch nx/game
+                               ${NX_SDL2_INCLUDE_DIRS} ${NX_GLESV2_INCLUDE_DIRS})
+    target_compile_options(undisputednx_runtime PRIVATE -fwrapv -fno-strict-aliasing -fsigned-char
+                           -ffp-contract=off -Wno-unused-label -Wno-unused-variable)
+    target_compile_options(at3 PRIVATE -fsigned-char)
+    target_compile_options(imgui PRIVATE -fsigned-char)
+    return()
+endif()
 add_executable(undisputednx runtime/main.c runtime/vfpu.c runtime/frontend.c runtime/perf_opts.c ${HLE_SOURCES}
                ${GENERATED_SOURCES} ${GENERATED_SOURCES_ADHOC} ${GENERATED_SOURCES_TOPMENU}
                ${GENERATED_SOURCES_INGAME1P} ${GENERATED_SOURCES_CAFCAREER})

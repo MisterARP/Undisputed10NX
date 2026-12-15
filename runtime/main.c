@@ -67,7 +67,11 @@ static void load_game(void) {
 
 void game_dispatch(Ctx *c, uint32_t addr);  // runtime/web/game_lib.js
 #else
-#include "image_base.h"
+// UndisputedNX: the image layout comes with the generated code (func_table.c), so the runtime
+// archive can be built once without any game file and linked with each player's code.
+extern const uint32_t g_image_base, g_image_size;
+#define IMAGE_BASE g_image_base
+#define IMAGE_SIZE g_image_size
 #endif
 
 void hle_init(void);
