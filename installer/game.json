@@ -1,0 +1,11 @@
+{
+  "disc_id": "ULES01410",
+  "title": "UFC Undisputed 2010 (Europe) (En,Fr,De,Es,It)",
+  "iso_sha1": "2b838e38279099c2a0fd0629563a089338b5bbb7",
+  "eboot_sha256": "0824fd7c34894557e4cdd6b1773712cb7b6386ca9a311c5a5a0aebbb680213c5",
+  "elf_sha256": "48248bd095af264a2d5529b1a6de9c40ac539721583f92d429a0fb4903b46e41",
+  "load_base": "0x08868000",
+  "overlay_base": "0x08D75A80",
+  "overlays": ["GameCore.bin", "MenuCore.bin", "Adhoc.bin", "TopMenu.bin", "InGame1P.bin", "CafCareer.bin"],
+  "archives": ["data.ppk", "game_psp_mpc.ppk", "prestartup.ppk"]
+}

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>UndisputedNX · Instalador</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { color-scheme: light dark; --accent: #d32f2f; }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 640px; margin: 48px auto; padding: 0 20px; }
+  h1 { margin-bottom: 4px; }
+  .sub { opacity: .7; margin-top: 0; }
+  label { display: block; font-weight: 600; margin: 24px 0 6px; }
+  input[type=text] { width: 100%; padding: 10px; font: inherit; box-sizing: border-box; }
+  button { margin-top: 16px; padding: 10px 20px; font: inherit; font-weight: 600; border: 0; border-radius: 6px;
+           background: var(--accent); color: #fff; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  ol { padding-left: 20px; }
+  li.now { font-weight: 600; }
+  li.ok::marker { content: "✓  "; }
+  progress { width: 100%; }
+  pre { max-height: 220px; overflow: auto; font-size: 13px; padding: 10px; background: rgba(127,127,127,.12); }
+  .err { color: var(--accent); font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>UndisputedNX</h1>
+<p class="sub">Port nativo de UFC Undisputed 2010 (PSP) para Nintendo Switch</p>
+
+<p>Este instalador construye el port en tu PC a partir de <b>tu propia ISO</b> de
+<b>UFC Undisputed 2010, edición europea (ULES01410)</b>. Nada del juego viene con este programa y nada sale de tu PC.
+El resultado contiene código del juego: es solo para tu consola, no lo compartas.</p>
+
+<label for="iso">Ruta de tu ISO</label>
+<input id="iso" type="text" placeholder="C:\Juegos\UFC Undisputed 2010 (Europe).iso">
+<button id="go">Construir el port</button>
+
+<ol id="steps">
+  <li data-s="check">Comprobar la ISO</li>
+  <li data-s="extract">Extraer el disco</li>
+  <li data-s="decrypt">Descifrar el ejecutable</li>
+  <li data-s="unpack">Desempaquetar los datos del juego</li>
+  <li data-s="recompile">Traducir el código MIPS a C</li>
+  <li data-s="build">Compilar undisputednx.nro</li>
+  <li data-s="package">Preparar la carpeta para la microSD</li>
+</ol>
+<progress id="bar" max="100" value="0" hidden></progress>
+<p id="msg"></p>
+<pre id="log" hidden></pre>
+
+<script>
+const T = "{{TOKEN}}";
+const ERR = {
+  not_iso: "Este archivo no es una imagen de disco de PSP.",
+  wrong_version: "Tu copia no coincide con la versión soportada (ULES01410). Puede ser otra versión o estar dañada.",
+  download: "No se pudo descargar una herramienta necesaria. Revisa tu conexión e inténtalo otra vez.",
+  disk: "No hay espacio suficiente. El instalador necesita unos 4 GB libres.",
+  receive: "No se encuentra ese archivo. Revisa la ruta.",
+};
+const order = [...document.querySelectorAll("#steps li")].map(li => li.dataset.s);
+document.getElementById("go").onclick = async () => {
+  const iso = document.getElementById("iso").value.trim().replace(/^"|"$/g, "");
+  const r = await fetch(`/start?t=${T}`, { method: "POST", body: JSON.stringify({ iso }) });
+  if (!r.ok) { show(ERR[(await r.json()).error] || "Error"); return; }
+  document.getElementById("go").disabled = true;
+  document.getElementById("bar").hidden = false;
+  poll();
+};
+function show(text, err = true) {
+  const m = document.getElementById("msg"); m.textContent = text; m.className = err ? "err" : "";
+}
+async function poll() {
+  const s = await (await fetch("/state")).json();
+  const i = order.indexOf(s.step);
+  document.querySelectorAll("#steps li").forEach((li, n) => {
+    li.className = s.done || n < i ? "ok" : n === i ? "now" : "";
+  });
+  document.getElementById("bar").value = s.progress;
+  const log = document.getElementById("log"); log.hidden = !s.log.length; log.textContent = s.log.join("\n");
+  if (s.error) {
+    const key = s.error.split(":")[0];
+    show(key === "wrong_game" ? `Este disco es ${s.error.split(":")[1]}. El port necesita ULES01410.`
+                              : ERR[key] || "Este paso falló. Los detalles están en work/install.log.");
+    document.getElementById("go").disabled = false;
+    return;
+  }
+  if (s.done) { show("¡Listo! Copia la carpeta output/switch a la raíz de tu microSD.", false); return; }
+  setTimeout(poll, 700);
+}
+</script>
+</body>
+</html>

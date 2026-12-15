@@ -1,0 +1,18 @@
+# Nada del juego entra nunca en el repositorio
+*.iso
+*.cso
+*.ISO
+*.BIN
+*.bin
+*.elf
+*.ELF
+*.ppk
+*.pmf
+*.nro
+*.nacp
+work/
+output/
+build/
+game/
+generated/
+__pycache__/
