@@ -15,7 +15,17 @@ self.onmessage = async ({ data }) => {
     fs.writeFile("/w/EBOOT.ELF", data.elf);
     py.runPython(`import sys; sys.path.insert(0, "/w")`);
     self.postMessage({ progress: "main" });
-    py.runPython(`from recomp import emit; emit.PREFIX = ""; emit.generate("/w/EBOOT.ELF", "/w/gen")`);
+    for (const [name, bytes] of Object.entries(data.overlays)) fs.writeFile(`/w/ov/${name}`, bytes);
+    py.runPython(`
+import os, struct
+from recomp import analyze, emit
+for n in sorted(os.listdir("/w/ov")):  # overlays call into the main executable
+    b = open("/w/ov/" + n, "rb").read()
+    load, text = struct.unpack_from("<II", b, 8)[0], struct.unpack_from("<I", b, 12)[0]
+    analyze.EXTERNAL_CODE.append((load + 0x40, b[0x40:0x40 + text]))
+emit.PREFIX = ""
+emit.generate("/w/EBOOT.ELF", "/w/gen")
+analyze.EXTERNAL_CODE.clear()`);
     for (const [name, bytes] of Object.entries(data.overlays)) {
       const stem = name.replace(/\.bin$/i, "");
       self.postMessage({ progress: stem });

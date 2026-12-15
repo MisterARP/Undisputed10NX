@@ -219,7 +219,10 @@ def step_recompile(elf):
     gen = WORK / "gen"
     if (gen / ".done").exists():
         return
-    subprocess.run([sys.executable, "-m", "recomp.emit", str(elf), str(gen)], cwd=ROOT, check=True)
+    ovdir = WORK / "disc/PSP_GAME/USRDIR/DAT/overlay"
+    callers = ",".join(str(ovdir / n) for n in GAME["overlays"] if (ovdir / n).stat().st_size > 0x80)
+    subprocess.run([sys.executable, "-m", "recomp.emit", str(elf), str(gen), f"--callers={callers}"], cwd=ROOT,
+                   check=True)
     for name in GAME["overlays"]:
         ov = WORK / "disc/PSP_GAME/USRDIR/DAT/overlay" / name
         if ov.stat().st_size <= 0x80:  # GameCore / MenuCore: header only, no code
