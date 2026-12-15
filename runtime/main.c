@@ -190,6 +190,7 @@ EMSCRIPTEN_KEEPALIVE void recomp_trap_code(Ctx *c, uint32_t pc, uint32_t code) {
     recomp_trap(c, pc, code < sizeof names / sizeof names[0] ? names[code] : "?");
 }
 
+void interp_call(Ctx *c, uint32_t entry);
 // An indirect call that is not a known function: an import stub, or a bug.
 EMSCRIPTEN_KEEPALIVE void recomp_call_miss(Ctx *c, uint32_t addr) {
     for (unsigned k = 0; k < g_import_count; k++)
@@ -197,8 +198,27 @@ EMSCRIPTEN_KEEPALIVE void recomp_call_miss(Ctx *c, uint32_t addr) {
             hle_call(c, k);
             return;
         }
+#ifndef RECOMP_DYNAMIC
+    // Code the recompiler did not find: interpret it (runtime/interp.c) instead of stopping.
+    uint32_t a = addr & 0x1FFFFFFFu;
+    if (!(addr & 3) && a >= 0x08800000u && a < 0x0A000000u) {
+        interp_call(c, addr);
+        return;
+    }
+#endif
     recomp_trap(c, addr, "indirect call to unknown address");
 }
+
+#ifndef RECOMP_DYNAMIC
+int interp_known(uint32_t addr) {
+    if (find_func(addr)) return 1;
+    for (unsigned k = 0; k < g_import_count; k++)
+        if (g_imports[k].stub == (addr & 0x1FFFFFFFu)) return 1;
+    return 0;
+}
+#endif
+
+void interp_call(Ctx *c, uint32_t entry);
 
 static uint32_t g_trace_ra;  // TRACE_RA=0x...: log indirect calls made from there
 

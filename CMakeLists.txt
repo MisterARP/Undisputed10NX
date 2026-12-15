@@ -52,7 +52,7 @@ target_include_directories(imgui PRIVATE ${NX_SDL2_INCLUDE_DIRS} ${NX_GLESV2_INC
 list(APPEND HLE_SOURCES nx/switch/switch_platform.c nx/switch/switch_crash.c nx/switch/switch_diag.c
      nx/switch/switch_pad.c nx/switch/switch_prof.c nx/game/ufc_game.c nx/game/overlays.c)
 if(RUNTIME_ONLY)
-    add_library(undisputednx_runtime STATIC runtime/main.c runtime/vfpu.c runtime/frontend.c runtime/perf_opts.c
+    add_library(undisputednx_runtime STATIC runtime/main.c runtime/interp.c runtime/vfpu.c runtime/frontend.c runtime/perf_opts.c
                 ${HLE_SOURCES})
     target_link_libraries(undisputednx_runtime PRIVATE at3 imgui)
     target_include_directories(undisputednx_runtime PRIVATE runtime runtime/gpu nx/switch nx/game
@@ -63,7 +63,7 @@ if(RUNTIME_ONLY)
     target_compile_options(imgui PRIVATE -fsigned-char)
     return()
 endif()
-add_executable(undisputednx runtime/main.c runtime/vfpu.c runtime/frontend.c runtime/perf_opts.c ${HLE_SOURCES}
+add_executable(undisputednx runtime/main.c runtime/interp.c runtime/vfpu.c runtime/frontend.c runtime/perf_opts.c ${HLE_SOURCES}
                ${GENERATED_SOURCES} ${GENERATED_SOURCES_ADHOC} ${GENERATED_SOURCES_TOPMENU}
                ${GENERATED_SOURCES_INGAME1P} ${GENERATED_SOURCES_CAFCAREER})
 target_include_directories(undisputednx PRIVATE runtime runtime/gpu nx/switch nx/game ${GEN_DIR}

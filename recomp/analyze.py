@@ -101,9 +101,18 @@ class Program:
         self._find_functions()
 
     def _after_return(self, a):
-        """a follows `jr ra` + delay slot (+ alignment nops), or starts a code range"""
+        """a follows `jr ra` + delay slot (+ alignment nops), starts a code range, or is a stack-frame
+        prologue (`addiu sp, sp, -N`) right after an unconditional jump"""
         if any(a == lo for lo, _ in self.ranges):
             return True
+        w = self.img.u32(a)
+        if w >> 16 == 0x27BD and w & 0x8000:
+            j = a - 4
+            while j > a - 20 and self.in_text(j) and self.img.u32(j) == 0:
+                j -= 4
+            for x in (self.img.u32(j), self.img.u32(j - 4)):
+                if x >> 26 == 2 or x == 0x03E00008 or x >> 16 == 0x1000:  # j / jr ra / b
+                    return True
         j = a - 4
         while j > a - 20 and self.in_text(j) and self.img.u32(j) == 0:
             j -= 4
@@ -204,7 +213,7 @@ class Program:
                 j = a - 4  # skip alignment nops back to the previous function's delay slot
                 while j > a - 20 and j >= lo and img.u32(j) == 0:
                     j -= 4
-                if img.u32(j) == 0x03E00008 or img.u32(j - 4) == 0x03E00008:
+                if any(x == 0x03E00008 or x >> 26 == 2 for x in (img.u32(j), img.u32(j - 4))):
                     starts.setdefault(a, "prologue")
         for a in self.ctor_starts:
             starts.setdefault(a, "ctor")
