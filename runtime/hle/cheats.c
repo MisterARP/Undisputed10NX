@@ -150,29 +150,41 @@ void cheats_tick(void) {}  // nothing runs every frame any more (see cheats_appl
 static int32_t s_shift;
 static int s_shift_ok;
 static int fighter_code(uint32_t a) { return a >= 0x092EC000u && a < 0x092EE000u; }
+static int fighter_shape(uint32_t a) {
+    const uint8_t *m = host(a);
+    for (int k = 0; k < 20; k++) {
+        if (k == 3) continue;
+        if ((uint8_t)(m[k] - 1) >= 100) return 0;
+    }
+    uint32_t credits;
+    memcpy(&credits, host(a + 0x5C), 4);  // max_credits writes 0x092EC9C0
+    if (credits > 10000000u) return 0;
+    const uint8_t *cond = host(a + 0xF54);  // conditioning writes 0x092ED8B8/9
+    return cond[0] <= 100 && cond[1] <= 100;
+}
+
 static void find_fighter(void) {
-    const uint32_t lo = 0x08E40000u, hi = 0x0A000000u - 0x20;
+    const uint32_t lo = 0x08E40000u, hi = 0x0A000000u - 0x1000;
     uint32_t hits[8];
     int n = 0;
     for (uint32_t a = lo; a < hi; a++) {
-        const uint8_t *m = host(a);
-        if ((uint8_t)(m[0] - 1) >= 100) continue;
-        int ok = (uint8_t)(m[1] - 1) < 100 && (uint8_t)(m[2] - 1) < 100;
-        for (int k = 4; ok && k < 20; k++) ok = (uint8_t)(m[k] - 1) < 100;
-        if (!ok) continue;
+        if (!fighter_shape(a)) continue;
         if (n < 8) hits[n] = a;
         n++;
         a += 19;
     }
-    for (int k = 0; k < n && k < 8; k++)
-        fprintf(stderr, "[CHEAT-FIND] fighter record candidate %08X (shift %+d)\n", hits[k],
-                (int)(hits[k] - FIGHTER_REF));
-    if (n == 1) {
-        s_shift = (int32_t)(hits[0] - FIGHTER_REF);
-        s_shift_ok = 1;
-    } else {
-        s_shift_ok = 0;
+    for (int k = 0; k < n && k < 8; k++) {
+        const uint8_t *m = host(hits[k]);
+        uint32_t credits;
+        memcpy(&credits, host(hits[k] + 0x5C), 4);
+        char b[80];
+        int p = 0;
+        for (int x = 0; x < 20; x++) p += snprintf(b + p, sizeof b - (size_t)p, "%02X", m[x]);
+        fprintf(stderr, "[CHEAT-FIND] candidate %08X (shift %+d) %s credits=%u cond=%u/%u\n", hits[k],
+                (int)(hits[k] - FIGHTER_REF), b, credits, *host(hits[k] + 0xF54), *host(hits[k] + 0xF55));
     }
+    s_shift_ok = n == 1;
+    if (s_shift_ok) s_shift = (int32_t)(hits[0] - FIGHTER_REF);
     fprintf(stderr, "[CHEAT-FIND] %d candidates%s\n", n, s_shift_ok ? ", using the only one" : "");
 }
 

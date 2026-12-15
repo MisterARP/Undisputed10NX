@@ -114,6 +114,17 @@ void check_saved(Ctx *c, const uint32_t *saved, uint32_t func, uint32_t at);
 void call_indirect(Ctx *c, uint32_t addr);
 void hle_call(Ctx *c, uint32_t import_index);
 void vfpu_exec(Ctx *c, uint32_t pc, uint32_t insn);
+// Natively translated VFPU instructions (recomp/vfpu_native.py) are wrapped in these. With VFPU_VERIFY the
+// interpreter re-runs each one on the same input and any difference is logged.
+#ifdef VFPU_VERIFY
+void vfpu_verify_begin(Ctx *c);
+void vfpu_verify_end(Ctx *c, uint32_t pc, uint32_t insn);
+#define VN_BEGIN(pc, insn) vfpu_verify_begin(c);
+#define VN_END(pc, insn) vfpu_verify_end(c, pc, insn);
+#else
+#define VN_BEGIN(pc, insn)
+#define VN_END(pc, insn)
+#endif
 void recomp_trap(Ctx *c, uint32_t pc, const char *why);
 
 // Generated code (recomp/emit.py defines RECOMP_GEN): each function keeps the guest memory base in a local

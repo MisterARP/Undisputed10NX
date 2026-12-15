@@ -11,6 +11,9 @@ import sys
 from collections import Counter
 
 from . import analyze
+from . import vfpu_native
+
+NATIVE_VFPU = os.environ.get("RECOMP_VFPU_NATIVE", "1") != "0"
 
 def R(n):
     # $zero reads as a constant: the compiler no longer reloads c->r[0] around every store
@@ -246,6 +249,16 @@ class FunctionEmitter:
         return f"call_indirect(c, {target:#010x}u); return;"
 
     def ins_body(self, i):
+        if NATIVE_VFPU and i.op.startswith(("vfpu", "lv", "sv", "mfv", "mtv")):
+            prev = []
+            for k in range(1, 9):
+                q = self.p.insns.get(i.addr - 4 * k) if hasattr(self.p.insns, "get") else None
+                prev.append(q.raw if q is not None else None)
+            nb = vfpu_native.native(i.addr, i.raw, prev, R)
+            if nb is not None:
+                self.stats["vfpu_native"] += 1
+                return nb
+            self.stats["vfpu_interp"] += 1
         b = body(i)
         if b is None:
             self.stats["unsupported:" + i.op] += 1

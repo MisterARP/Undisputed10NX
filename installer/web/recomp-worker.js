@@ -3,7 +3,7 @@
 // In: { elf: Uint8Array, overlays: {name: Uint8Array} }   Out: progress messages, then { done, files }
 importScripts("https://cdn.jsdelivr.net/pyodide/v0.28.3/full/pyodide.js");
 
-const PY_FILES = ["recomp/__init__.py", "recomp/analyze.py", "recomp/elf.py", "recomp/emit.py", "recomp/mips.py",
+const PY_FILES = ["recomp/__init__.py", "recomp/analyze.py", "recomp/elf.py", "recomp/emit.py", "recomp/mips.py", "recomp/vfpu_native.py",
                   "recomp/nids.json", "recomp/hooks.json", "tools/overlay_elf.py"];
 
 self.onmessage = async ({ data }) => {

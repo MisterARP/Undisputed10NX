@@ -72,6 +72,10 @@ target_link_libraries(undisputednx PRIVATE at3 imgui ${NX_FFMPEG_LDFLAGS} ${NX_S
                       EGL glapi drm_nouveau stdc++ nx pthread m)
 # the 100% save built into the .nro (runtime/hle/save100.c)
 target_compile_definitions(undisputednx PRIVATE SAVE100_DIR="${CMAKE_SOURCE_DIR}/assets/save100/ULES014100000")
+option(VFPU_VERIFY "Re-run natively translated VFPU instructions in the interpreter and log differences" OFF)
+if(VFPU_VERIFY)
+  target_compile_definitions(undisputednx PRIVATE VFPU_VERIFY)
+endif()
 set_property(SOURCE runtime/hle/save100.c APPEND PROPERTY OBJECT_DEPENDS
              ${CMAKE_SOURCE_DIR}/assets/save100/ULES014100000/SYSTEM.BIN)
 # generated code relies on wrapping arithmetic and unaligned memcpy

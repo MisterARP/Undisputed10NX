@@ -709,3 +709,63 @@ void vfpu_exec(Ctx *c, uint32_t pc, uint32_t op) {
 }
 
 void vfpu_reset(Ctx *c) { eat_prefixes(c); }
+
+#ifdef VFPU_VERIFY
+#include <stdio.h>
+typedef struct {
+    uint32_t r[32];
+    FReg v[128];
+    uint32_t ctrl[16];
+} VSnap;
+static __thread VSnap s_before;
+static uint64_t s_checked, s_bad;
+
+void vfpu_verify_begin(Ctx *c) {
+    memcpy(s_before.r, c->r, sizeof s_before.r);
+    memcpy(s_before.v, c->v, sizeof s_before.v);
+    memcpy(s_before.ctrl, c->vfpu_ctrl, sizeof s_before.ctrl);
+}
+
+static int same_bits(uint32_t a, uint32_t b) {
+    if (a == b) return 1;
+    FReg x = {.u = a}, y = {.u = b};
+    return isnan(x.f) && isnan(y.f);
+}
+
+void vfpu_verify_end(Ctx *c, uint32_t pc, uint32_t insn) {
+    static VSnap nat;
+    static uint32_t logged[256];
+    static int nlogged;
+    memcpy(nat.r, c->r, sizeof nat.r);
+    memcpy(nat.v, c->v, sizeof nat.v);
+    memcpy(nat.ctrl, c->vfpu_ctrl, sizeof nat.ctrl);
+    memcpy(c->r, s_before.r, sizeof c->r);
+    memcpy(c->v, s_before.v, sizeof c->v);
+    memcpy(c->vfpu_ctrl, s_before.ctrl, sizeof c->vfpu_ctrl);
+    vfpu_exec(c, pc, insn);  // the interpreter's result stays
+    int bad = -1;
+    for (int k = 0; k < 128 && bad < 0; k++)
+        if (!same_bits(nat.v[k].u, c->v[k].u)) bad = k;
+    for (int k = 0; k < 32 && bad < 0; k++)
+        if (nat.r[k] != c->r[k]) bad = 200 + k;
+    for (int k = 0; k < 16 && bad < 0; k++)
+        if (nat.ctrl[k] != c->vfpu_ctrl[k]) bad = 300 + k;
+    s_checked++;
+    if (bad >= 0) {
+        s_bad++;
+        int seen = 0;
+        for (int k = 0; k < nlogged; k++) seen |= logged[k] == pc;
+        if (!seen && nlogged < 256) {
+            logged[nlogged++] = pc;
+            uint32_t a = bad < 128 ? nat.v[bad].u : bad < 300 ? nat.r[bad - 200] : nat.ctrl[bad - 300];
+            uint32_t b = bad < 128 ? c->v[bad].u : bad < 300 ? c->r[bad - 200] : c->vfpu_ctrl[bad - 300];
+            fprintf(stderr, "[VFPU-VERIFY] MISMATCH pc=%08X op=%08X at %s%d: native=%08X interp=%08X\n", pc, insn,
+                    bad < 128 ? "v" : bad < 300 ? "r" : "ctrl", bad < 128 ? bad : bad < 300 ? bad - 200 : bad - 300,
+                    a, b);
+        }
+    }
+    if ((s_checked & ((1u << 22) - 1)) == 0)
+        fprintf(stderr, "[VFPU-VERIFY] %llu checked, %llu mismatches\n", (unsigned long long)s_checked,
+                (unsigned long long)s_bad);
+}
+#endif

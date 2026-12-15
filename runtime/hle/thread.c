@@ -829,6 +829,9 @@ void thread_delay(Ctx *c, uint64_t usec, int allow_cb) {
     (void)allow_cb;
     Thread *self = tls_self;
     if (usec < 200) usec = 200;  // the PSP never delays for less than this
+    // Loads: the game's "Zlib" thread sleeps 16 ms whenever its queue is empty, so every decompression job
+    // queued during a load waits up to a frame before it starts. Polling every 1 ms costs nothing here.
+    if (usec == 16000 && !strcmp(self->h.name, "Zlib")) usec = 1000;
     self->dl_n++;
     self->dl_us += usec;
     self->status = ST_WAITING;
