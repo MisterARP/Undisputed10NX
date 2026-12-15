@@ -220,6 +220,16 @@ def step_recompile(elf):
     if (gen / ".done").exists():
         return
     subprocess.run([sys.executable, "-m", "recomp.emit", str(elf), str(gen)], cwd=ROOT, check=True)
+    for name in GAME["overlays"]:
+        ov = WORK / "disc/PSP_GAME/USRDIR/DAT/overlay" / name
+        if ov.stat().st_size <= 0x80:  # GameCore / MenuCore: header only, no code
+            continue
+        ov_elf = WORK / "overlays" / (ov.stem + ".elf")
+        ov_elf.parent.mkdir(exist_ok=True)
+        subprocess.run([sys.executable, "-I", str(ROOT / "tools/overlay_elf.py"), str(elf), str(ov), str(ov_elf)],
+                       check=True)
+        subprocess.run([sys.executable, "-m", "recomp.emit", str(ov_elf), str(gen), ov.stem.lower()],
+                       cwd=ROOT, check=True)
     (gen / ".done").touch()
     log("Código del juego traducido a C")
 

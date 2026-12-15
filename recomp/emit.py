@@ -201,6 +201,19 @@ def cond(i):
     }[base]
 
 
+# Overlays share load addresses, so each one is emitted with its own prefix (f_<prefix>_<addr>)
+# and its own tables (g_funcs_<prefix>...). The main executable uses no prefix.
+PREFIX = ""
+
+
+def fn(a):
+    return f"f_{PREFIX}_{a:08X}" if PREFIX else f"f_{a:08X}"
+
+
+def sym(name):
+    return f"{name}_{PREFIX}" if PREFIX else name
+
+
 class FunctionEmitter:
     def __init__(self, prog, start, size, stats):
         self.p, self.start, self.end, self.stats = prog, start, start + size, stats
@@ -210,7 +223,7 @@ class FunctionEmitter:
         return self.start <= a < self.end
 
     def fname(self, a):
-        return f"f_{a:08X}"
+        return fn(a)
 
     def call(self, target, ret_addr):
         p = self.p
@@ -345,9 +358,9 @@ def generate(elf_path, out_dir, per_file=400):
     files = []
     for f0 in range(0, len(funcs), per_file):
         chunk = funcs[f0:f0 + per_file]
-        name = f"funcs_{f0 // per_file:03d}.c"
+        name = f"funcs_{PREFIX + '_' if PREFIX else ''}{f0 // per_file:03d}.c"
         lines = ['#include "recomp.h"', ""]
-        lines += [f"void f_{a:08X}(Ctx *c);" for a, _ in funcs]
+        lines += [f"void {fn(a)}(Ctx *c);" for a, _ in funcs]
         lines.append("")
         for start, size in chunk:
             lines += FunctionEmitter(p, start, size, stats).emit()
@@ -356,34 +369,42 @@ def generate(elf_path, out_dir, per_file=400):
         files.append(name)
 
     # address -> function table for indirect calls
-    with open(os.path.join(out_dir, "func_table.c"), "w") as fh:
+    table_file = f"func_table{'_' + PREFIX if PREFIX else ''}.c"
+    with open(os.path.join(out_dir, table_file), "w") as fh:
         fh.write('#include "recomp.h"\n#include "func_table.h"\n')
-        fh.writelines(f"void f_{a:08X}(Ctx *c);\n" for a, _ in funcs)
-        fh.write(f"const FuncEntry g_funcs[] = {{\n")
-        fh.writelines(f"    {{{a:#010x}u, f_{a:08X}}},\n" for a, _ in funcs)
-        fh.write(f"}};\nconst unsigned g_func_count = {len(funcs)};\n")
-        fh.write(f"const uint32_t g_entry = {p.img.entry:#010x}u;\n")
-        names = json.load(open(os.path.join(os.path.dirname(__file__), "nids.json")))
-        fh.write("const ImportEntry g_imports[] = {\n")
-        for a in sorted(p.stubs):
-            lib, nid = p.stubs[a]
-            name = names.get(lib, {}).get(f"0x{nid:08X}", f"{lib}_{nid:08X}")
-            fh.write(f'    {{"{lib}", "{name}", {nid:#010x}u, {a:#010x}u}},\n')
-        fh.write(f"}};\nconst unsigned g_import_count = {len(p.stubs)};\n")
-    files.append("func_table.c")
+        fh.writelines(f"void {fn(a)}(Ctx *c);\n" for a, _ in funcs)
+        fh.write(f"const FuncEntry {sym('g_funcs')}[] = {{\n")
+        fh.writelines(f"    {{{a:#010x}u, {fn(a)}}},\n" for a, _ in funcs)
+        fh.write(f"}};\nconst unsigned {sym('g_func_count')} = {len(funcs)};\n")
+        if not PREFIX:  # imports, entry and image belong to the main executable
+            fh.write(f"const uint32_t g_entry = {p.img.entry:#010x}u;\n")
+            names = json.load(open(os.path.join(os.path.dirname(__file__), "nids.json")))
+            fh.write("const ImportEntry g_imports[] = {\n")
+            for a in sorted(p.stubs):
+                lib, nid = p.stubs[a]
+                name = names.get(lib, {}).get(f"0x{nid:08X}", f"{lib}_{nid:08X}")
+                fh.write(f'    {{"{lib}", "{name}", {nid:#010x}u, {a:#010x}u}},\n')
+            fh.write(f"}};\nconst unsigned g_import_count = {len(p.stubs)};\n")
+    files.append(table_file)
 
+    var = "GENERATED_SOURCES" + ("_" + PREFIX.upper() if PREFIX else "")
+    with open(os.path.join(out_dir, f"sources{'_' + PREFIX if PREFIX else ''}.cmake"), "w") as fh:
+        fh.write(f"set({var}\n" + "".join(f"    ${{GEN_DIR}}/{f}\n" for f in files) + ")\n")
+    if PREFIX:  # the overlay itself is loaded from the disc at run time, like on the PSP
+        return p, stats
     # relocated image (game data! stays in the build dir)
     with open(os.path.join(out_dir, "image.bin"), "wb") as fh:
         fh.write(p.img.mem)
     with open(os.path.join(out_dir, "image_base.h"), "w") as fh:
         fh.write(f"#define IMAGE_BASE {p.img.base:#010x}u\n#define IMAGE_SIZE {len(p.img.mem):#x}u\n")
-    with open(os.path.join(out_dir, "sources.cmake"), "w") as fh:
-        fh.write("set(GENERATED_SOURCES\n" + "".join(f"    ${{GEN_DIR}}/{f}\n" for f in files) + ")\n")
     return p, stats
 
 
 def main():
+    global PREFIX
     elf_path, out_dir = sys.argv[1], sys.argv[2]
+    if len(sys.argv) > 3:  # overlay: python -m recomp.emit <overlay.elf> <dir> <prefix>
+        PREFIX = sys.argv[3]
     p, stats = generate(elf_path, out_dir)
     print(f"{len(p.functions)} functions written to {out_dir}")
     for k, v in sorted(stats.items()):

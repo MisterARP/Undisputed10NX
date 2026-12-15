@@ -22,11 +22,12 @@ PSP_GAME/USRDIR/DAT/movie/*.pmf  vídeos PSMF (98)
 
 ## Overlays MWo3
 
-Seis overlays comparten la región `0x08D75A80` (GameCore y MenuCore son cabeceras de 0x80 bytes, en `0x08D75A00`).
+Seis overlays comparten la región `0x08D75A80` (GameCore y MenuCore, de 0x80 bytes, van en `0x08D75A00`).
 Las secciones del ELF (`Adhoc.bin`, `TopMenu.bin`, `InGame1P.bin`, `CafCareer.bin` y sus `.rel*`) indican que el
 enlazador los conoce.
 
-Cabecera (0x80 bytes, little-endian):
+El juego carga el archivo entero (cabecera incluida) en su dirección de carga y deja el bss detrás. El código
+empieza en `carga + 0x40`. Cabecera (0x40 bytes, little-endian):
 
 | Offset | Campo |
 |---|---|
@@ -36,11 +37,19 @@ Cabecera (0x80 bytes, little-endian):
 | 0x0C | tamaño de text |
 | 0x10 | tamaño de data |
 | 0x14 | tamaño de bss |
-| 0x18 | constructor |
-| 0x1C | destructor |
+| 0x18 | tabla de constructores (en la parte de datos) |
+| 0x1C | tabla de destructores |
 | 0x20 | nombre (ASCII) |
 
-Como comparten dirección, el recompilador genera cada overlay aparte y el runtime despacha según el overlay cargado.
+Como comparten dirección, `tools/overlay_elf.py` envuelve cada uno en un ELF y el recompilador lo genera con su
+propio prefijo (`f_topmenu_<dir>`, `g_funcs_topmenu`). El runtime despacha según el overlay cargado.
+
+| Overlay | id | text | data | bss | Funciones |
+|---|---|---|---|---|---|
+| Adhoc | 3 | 0x66F2C | 0x2614 | 0x34000 | 5727 |
+| TopMenu | 4 | 0x42678 | 0x8F48 | 0xB80 | 3135 |
+| InGame1P | 5 | 0x47778 | 0xB48 | 0x87B80 | 2584 |
+| CafCareer | 6 | 0xA6A98 | 0xE1A8 | 0x1780 | 5956 |
 
 ## PPK
 
