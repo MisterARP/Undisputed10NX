@@ -151,10 +151,14 @@ GlrVtx *glr_vertices(int prim, int n) {
 // Textures the GL side holds, by serial, least recently used evicted first.
 #define TEX_SLOTS 2048
 #define TEX_KEEP 1024
+// UndisputedNX: also a byte budget. Movies upload a new 512x512 texture (1 MB) per frame, so 1024 of them
+// filled the Switch's memory halfway through the intro and the video froze.
+#define TEX_KEEP_BYTES (160u << 20)
 static struct {
-    uint32_t serial, used;
+    uint32_t serial, used, bytes;
 } g_tex_slots[TEX_SLOTS];
 static int g_tex_count;
+static size_t g_tex_bytes;
 static uint32_t g_tex_tick;
 
 static int tex_find(uint32_t serial) {
@@ -170,13 +174,15 @@ static void tex_forget(uint32_t serial) {  // remove from the open-addressing ta
     if (k < 0) return;
     g_tex_slots[k].serial = 0;
     g_tex_count--;
+    g_tex_bytes -= g_tex_slots[k].bytes;
     // re-insert the cluster that follows
     for (int j = (k + 1) % TEX_SLOTS; g_tex_slots[j].serial; j = (j + 1) % TEX_SLOTS) {
-        uint32_t s = g_tex_slots[j].serial, u = g_tex_slots[j].used;
+        uint32_t s = g_tex_slots[j].serial, u = g_tex_slots[j].used, b = g_tex_slots[j].bytes;
         g_tex_slots[j].serial = 0;
         int f = -1 - tex_find(s);
         g_tex_slots[f].serial = s;
         g_tex_slots[f].used = u;
+        g_tex_slots[f].bytes = b;
     }
 }
 
@@ -188,7 +194,7 @@ int glr_has_texture(uint32_t serial) {
 }
 
 static TexHdr *tex_cmd(uint32_t serial, int w, int h, uint32_t fmt, size_t bytes) {
-    if (g_tex_count >= TEX_KEEP) {  // evict the least recently used
+    while (g_tex_count >= TEX_KEEP || (g_tex_count && g_tex_bytes + bytes > TEX_KEEP_BYTES)) {  // evict LRU
         int best = -1;
         for (int k = 0; k < TEX_SLOTS; k++)
             if (g_tex_slots[k].serial && (best < 0 || g_tex_slots[k].used < g_tex_slots[best].used)) best = k;
@@ -199,7 +205,9 @@ static TexHdr *tex_cmd(uint32_t serial, int w, int h, uint32_t fmt, size_t bytes
     int f = -1 - tex_find(serial);
     g_tex_slots[f].serial = serial;
     g_tex_slots[f].used = ++g_tex_tick;
+    g_tex_slots[f].bytes = (uint32_t)bytes;
     g_tex_count++;
+    g_tex_bytes += bytes;
     g_open_draw = -1;
     TexHdr *t = cmd(CMD_TEX, sizeof *t + bytes);
     t->serial = serial;
