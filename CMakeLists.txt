@@ -59,6 +59,13 @@ if(RUNTIME_ONLY)
                                ${NX_SDL2_INCLUDE_DIRS} ${NX_GLESV2_INCLUDE_DIRS} ${NX_FFMPEG_INCLUDE_DIRS})
     target_compile_options(undisputednx_runtime PRIVATE -fwrapv -fno-strict-aliasing -fsigned-char
                            -ffp-contract=off -Wno-unused-label -Wno-unused-variable)
+    target_compile_definitions(undisputednx_runtime PRIVATE SAVE100_DIR="${CMAKE_SOURCE_DIR}/assets/save100/ULES014100000")
+    set_property(SOURCE runtime/hle/save100.c APPEND PROPERTY OBJECT_DEPENDS
+                 ${CMAKE_SOURCE_DIR}/assets/save100/ULES014100000/SYSTEM.BIN)
+    # hbmenu metadata for the installer (the page builds the .nro with it; the player may add an icon)
+    nx_generate_nacp(OUTPUT ${CMAKE_BINARY_DIR}/undisputednx.nacp
+                     NAME "UFC Undisputed 2010" AUTHOR "THQ" VERSION "1.0.0")
+    add_custom_target(undisputednx_nacp ALL DEPENDS ${CMAKE_BINARY_DIR}/undisputednx.nacp)
     target_compile_options(at3 PRIVATE -fsigned-char)
     target_compile_options(imgui PRIVATE -fsigned-char)
     return()

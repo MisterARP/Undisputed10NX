@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           apt-get update && apt-get install -y --no-install-recommends cmake make pkg-config
-          dkp-pacman -Sy --noconfirm --needed switch-sdl2 switch-mesa switch-libdrm_nouveau switch-pkg-config switch-cmake || true
+          dkp-pacman -Sy --noconfirm --needed switch-sdl2 switch-mesa switch-libdrm_nouveau switch-ffmpeg switch-pkg-config switch-cmake || true
           cmake --version; ls $DEVKITPRO/cmake $DEVKITPRO/portlibs/switch/lib/pkgconfig | head -40
       - run: |
           cmake -S . -B rt -G 'Unix Makefiles' -DCMAKE_TOOLCHAIN_FILE=$DEVKITPRO/cmake/Switch.cmake -DRUNTIME_ONLY=ON -DCMAKE_BUILD_TYPE=Release

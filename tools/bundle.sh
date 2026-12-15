@@ -14,10 +14,12 @@ PORT=$DKP/portlibs/switch
 rm -rf "$OUT" && mkdir -p "$OUT/lib" "$OUT/include"
 
 cp "$BUILD"/libundisputednx_runtime.a "$BUILD"/libat3.a "$BUILD"/libimgui.a "$OUT/lib/"
+cp "$BUILD"/undisputednx.nacp "$OUT/"
 for f in crti.o crtbegin.o crtend.o crtn.o libgcc.a; do cp "$GCCLIB/pic/$f" "$OUT/lib/"; done
 for f in libc.a libm.a libsysbase.a libstdc++.a libsupc++.a; do cp "$NEWLIB/lib/pic/$f" "$OUT/lib/"; done
 cp "$DKP/libnx/lib/libnx.a" "$DKP/libnx/switch.ld" "$OUT/lib/"
-for f in libSDL2.a libEGL.a libglapi.a libdrm_nouveau.a libGLESv2.a; do cp "$PORT/lib/$f" "$OUT/lib/"; done
+for f in libSDL2.a libEGL.a libglapi.a libdrm_nouveau.a libGLESv2.a \
+         libavcodec.a libdav1d.a libz.a libswresample.a libavutil.a; do cp "$PORT/lib/$f" "$OUT/lib/"; done
 
 # headers for the generated code: the runtime's, plus newlib (clang brings its own builtin headers)
 cp "$ROOT/runtime/recomp.h" "$ROOT/runtime/func_table.h" "$OUT/include/"

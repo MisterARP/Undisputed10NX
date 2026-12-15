@@ -8,8 +8,10 @@ const $ = (id) => document.getElementById(id);
 const CFLAGS = ["-O2", "-fPIE", "-ffunction-sections", "-fdata-sections", "-fwrapv", "-fno-strict-aliasing",
   "-fsigned-char", "-ffp-contract=off", "-mcpu=cortex-a57+crypto", "-D__SWITCH__", "-w",
   "-nostdinc", "-isystem", "/usr/include", "-isystem", "/usr/clang-include", "-I", "/usr/include"];
-const LIBS = ["libundisputednx_runtime.a", "libat3.a", "libimgui.a", "libSDL2.a", "libEGL.a", "libGLESv2.a",
-  "libglapi.a", "libdrm_nouveau.a", "libnx.a", "libstdc++.a", "libm.a", "libc.a", "libsysbase.a", "libgcc.a"];
+// same order as the local build (CMakeLists.txt, pkg-config --static for switch-ffmpeg, SDL2 and Mesa)
+const LIBS = ["libundisputednx_runtime.a", "libat3.a", "libimgui.a", "libavcodec.a", "libdav1d.a", "libz.a",
+  "libswresample.a", "libavutil.a", "libSDL2.a", "libEGL.a", "libGLESv2.a", "libglapi.a", "libdrm_nouveau.a",
+  "libnx.a", "libstdc++.a", "libm.a", "libc.a", "libsysbase.a", "libgcc.a"];
 
 function step(name, state, detail = "") {
   const li = document.querySelector(`li[data-s="${name}"]`);
