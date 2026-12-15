@@ -202,7 +202,7 @@ static void stream_info(const Atrac *a, uint32_t *write_ptr, uint32_t *writable,
     uint32_t free_ = a->buf_size > a->held ? a->buf_size - a->held : 0;
     uint32_t contiguous = a->buf_size - a->wpos;
     uint32_t n = free_ < contiguous ? free_ : contiguous;
-    uint32_t rest = a->file_size - a->read_off;
+    uint32_t rest = a->read_off < a->file_size ? a->file_size - a->read_off : 0;
     if (n > rest) n = rest;
     *write_ptr = a->buf + a->wpos;
     *writable = n;
@@ -226,6 +226,7 @@ void sceAtracAddStreamData(Ctx *c) {
     uint32_t w, n, r, add = ARG(1);
     stream_info(a, &w, &n, &r);
     if (add > n) { RET(ERR_ADD_TOO_BIG); return; }
+    if (add && (uint64_t)r + add > a->file_size) { RET(ERR_ADD_TOO_BIG); return; }  // never write past the copy
     if (add) {
         memcpy(a->file + r, host(w), add);
         a->read_off = r + add;
@@ -234,8 +235,12 @@ void sceAtracAddStreamData(Ctx *c) {
         a->held += add;
         g_hle_diag.at_add_bytes += add;
         // looping streams start over at the loop's frame once the file is read
-        if (a->read_off >= a->file_size && a->loop_num != 0 && a->loop_start >= 0)
-            a->read_off = frame_offset(a, a->loop_start) - (uint32_t)a->bpf * 2;
+        if (a->read_off >= a->file_size && a->loop_num != 0 && a->loop_start >= 0) {
+            // two frames of pre-roll before the loop, but never before the first frame (a loop at the
+            // start of the file made this underflow and the next AddStreamData wrote far out of the buffer)
+            uint32_t lo = frame_offset(a, a->loop_start), pre = (uint32_t)a->bpf * 2;
+            a->read_off = lo >= a->data_off + pre ? lo - pre : a->data_off;
+        }
     }
     RET(0);
 }
