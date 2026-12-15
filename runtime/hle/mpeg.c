@@ -16,7 +16,7 @@ enum { RB_PACKETS = 0x00, RB_READ = 0x04, RB_WRITTEN = 0x08, RB_FREE = 0x0C, RB_
        RB_DATA = 0x14, RB_CB = 0x18, RB_CBARG = 0x1C, RB_UPPER = 0x20, RB_MPEG = 0x28 };
 
 static uint32_t g_ring;  // the game uses a single movie at a time
-static uint64_t g_pts;
+static uint64_t g_pts, g_apts;  // video / audio timestamps (90 kHz)
 static int g_pixel_mode = 3;
 
 void avc_reset(void);
@@ -129,7 +129,7 @@ void sceMpegCreate(Ctx *c) {
     mem_w32(ARG(0), ARG(1));
     g_ring = ARG(3);
     mem_w32(g_ring + RB_MPEG, ARG(0));
-    g_pts = 0;
+    g_pts = g_apts = 0;
     mpeg_reset_streams();
     RET(0);
 }
@@ -208,12 +208,13 @@ void sceMpegRingbufferPut(Ctx *c) {
     RET(added);
 }
 
-static void write_au(uint32_t au) {
-    mem_w32(au, (uint32_t)(g_pts >> 32));
-    mem_w32(au + 4, (uint32_t)g_pts);
-    mem_w32(au + 8, (uint32_t)(g_pts >> 32));
-    mem_w32(au + 12, (uint32_t)g_pts);
+static void write_au_ts(uint32_t au, uint64_t ts) {
+    mem_w32(au, (uint32_t)(ts >> 32));
+    mem_w32(au + 4, (uint32_t)ts);
+    mem_w32(au + 8, (uint32_t)(ts >> 32));
+    mem_w32(au + 12, (uint32_t)ts);
 }
+static void write_au(uint32_t au) { write_au_ts(au, g_pts); }
 
 void sceMpegGetAvcAu(Ctx *c) {
     int got = 0;
@@ -224,7 +225,19 @@ void sceMpegGetAvcAu(Ctx *c) {
         if (!used && !got) break;  // a partial access unit: wait for more data
     }
     release_packets();
-    if (!got) { RET(MPEG_ERR_NO_DATA); return; }
+    if (!got) {
+        // The decoder needs more data to finish an access unit, but the ring stays full while the packets
+        // it holds are only released as video is consumed: hand them all back (their bytes are already in
+        // the FIFO) so the game can read on. Without this a movie froze halfway.
+        uint32_t n = g_pkt_head - g_pkt_tail;
+        if (n && g_ring) {
+            g_pkt_tail = g_pkt_head;
+            mem_w32(g_ring + RB_FREE, mem_r32(g_ring + RB_FREE) + n);
+            mem_w32(g_ring + RB_READ, mem_r32(g_ring + RB_READ) + n);
+        }
+        RET(MPEG_ERR_NO_DATA);
+        return;
+    }
     g_pts += 3003;  // 29.97 fps in 90 kHz units
     write_au(ARG(2));
     if (ARG(3)) mem_w32(ARG(3), 0);
@@ -247,7 +260,8 @@ void sceMpegGetAtracAu(Ctx *c) {
         memcpy(g_at_frame, h + 8, (size_t)bpf);
         g_audio.r += (size_t)bpf + 8;
         g_at_pending = 1;
-        write_au(ARG(2));
+        write_au_ts(ARG(2), g_apts);
+        g_apts += 4180;  // 2048 samples at 44.1 kHz
         if (ARG(3)) mem_w32(ARG(3), 0);
         RET(0);
         return;
