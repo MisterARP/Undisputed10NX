@@ -41,6 +41,33 @@ def import_stubs(img):
     return stubs
 
 
+def data_constructors(img):
+    """UFC Undisputed 2010's toolchain keeps its static constructors in .data, called through a table of
+    pointers (also in .data) that the C runtime walks at start-up. Returns their addresses and sets
+    nothing if the executable has none: a table is a run of >= 8 consecutive words pointing into .data at
+    `addiu sp, sp, -N` prologues."""
+    sec = img.sections.get(".data")
+    if sec is None:
+        return []
+    lo, hi = sec.addr, sec.addr + sec.size
+    is_prologue = lambda a: lo <= a < hi and not a & 3 and img.u32(a) >> 16 == 0x27BD and img.u32(a) & 0x8000
+    best, run = [], []
+    for a in range(lo, hi, 4):
+        v = img.u32(a)
+        if is_prologue(v):
+            run.append((a, v))
+            continue
+        if len(run) > len(best):
+            best = run
+        run = []
+    if len(run) > len(best):
+        best = run
+    if len(best) < 8:
+        return []
+    data_constructors.table = best[0][0]
+    return sorted({v for _, v in best})
+
+
 class Program:
     def __init__(self, path):
         self.img = img = elf.load(path)
@@ -48,15 +75,24 @@ class Program:
         first = img.sections.get(".init") or img.sections[".text"]
         last = img.sections.get(".fini") or img.sections[".text"]
         self.text_start, self.text_end = first.addr, last.addr + last.size
+        # extra code outside .text: static constructors that this toolchain places in .data
+        self.ctor_starts, self.ranges = data_constructors(img), [(self.text_start, self.text_end)]
+        if self.ctor_starts:
+            self.ctor_table = data_constructors.table
+            self.ranges.append((min(self.ctor_starts), self.ctor_table))
         self.insns = {}
-        for a in range(self.text_start, self.text_end, 4):
-            self.insns[a] = mips.decode(a, img.u32(a))
+        for lo, hi in self.ranges:
+            for a in range(lo, hi, 4):
+                self.insns[a] = mips.decode(a, img.u32(a))
         self.stubs = import_stubs(img)
         self.jump_tables = self._find_jump_tables()
         self._find_functions()
 
     def in_text(self, a):
-        return self.text_start <= a < self.text_end
+        return any(lo <= a < hi for lo, hi in self.ranges)
+
+    def range_end(self, a):
+        return next(hi for lo, hi in self.ranges if lo <= a < hi)
 
     def _find_jump_tables(self):
         """jr address -> list of case targets.
@@ -111,6 +147,10 @@ class Program:
             if s in img.sections:
                 starts.setdefault(img.sections[s].addr, "section")
         starts.setdefault(img.entry, "entry")
+        for a in self.ctor_starts:
+            starts.setdefault(a, "ctor")
+        for lo, _ in self.ranges[1:]:
+            starts.setdefault(lo, "ctor")
 
         # .eh_frame boundaries are authoritative: anything else landing strictly
         # inside one is a label (unrecognised jump table, computed goto), not a function
@@ -133,7 +173,7 @@ class Program:
                     continue
                 k = bisect.bisect_right(ordered, i.addr) - 1
                 lo = ordered[k] if k >= 0 else self.text_start
-                hi = ordered[k + 1] if k + 1 < len(ordered) else self.text_end
+                hi = min(ordered[k + 1] if k + 1 < len(ordered) else self.text_end, self.range_end(i.addr))
                 if not lo <= i.target < hi and i.target not in starts:
                     starts[i.target] = "fragment"
                     added += 1
@@ -141,7 +181,7 @@ class Program:
                 break
         self.func_starts = starts
         ordered = sorted(starts)
-        self.functions = [(a, (ordered[k + 1] if k + 1 < len(ordered) else self.text_end) - a)
+        self.functions = [(a, min(ordered[k + 1] if k + 1 < len(ordered) else self.text_end, self.range_end(a)) - a)
                           for k, a in enumerate(ordered)]
 
 

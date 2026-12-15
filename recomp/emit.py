@@ -297,7 +297,7 @@ class FunctionEmitter:
                 out.append("    " + ds_c)
                 labels.add(ds.addr + 4)
         # fell off the end: continue into the next function
-        out.append(f"    {self.tail(self.end)}" if self.end < p.text_end else "    return;")
+        out.append(f"    {self.tail(self.end)}" if self.end < p.range_end(self.start) else "    return;")
         out.append("}")
         return out
 
