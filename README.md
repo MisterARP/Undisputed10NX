@@ -11,9 +11,9 @@ as a `.nro`, linked against an HLE runtime that replaces the PSP's firmware, GPU
 > for your console only: do not share it.
 
 > [!NOTE]
-> **Status: playable, still in development.** Exhibition and Career mode (cutscenes and fights) run on a real
-> Switch with audio, at stock CPU/GPU/memory clocks (no overclock needed), at a steady 30 fps in fights. The only
-> open issue is Ad-hoc. See [Current status](#current-status)
+> **Status: playable, still in development.** All game modes run on a real
+> Switch with audio, at stock CPU/GPU/memory clocks (no overclock needed), at a steady 30 fps in fights. Every mode
+> works except Ad-hoc. See [Current status](#current-status)
 > and [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Supported edition
@@ -28,15 +28,10 @@ UFC Undisputed 3 was never released for PSP: the only PSP entry is the 2010 one.
 
 What works:
 
-- Boot, main menu, and intro videos with audio; the intro videos now play in full and chain into each other.
-- **Exhibition** fights, with no graphics or audio glitches.
-- **Career** mode: cutscenes and fights. Career menu text no longer overlaps (GE stencil is emulated).
-- **Title Mode** no longer closes the game.
-- **Create a Fighter**: you can enter and leave it without freezing.
-- Saving and loading (Memory Stick savedata), tutorial.
-- **Use game data**: the game data install now completes and is used.
-- **3D cutscenes**: the thin lines are gone (GPU line primitives are now clipped).
-- **Fighter introductions**: the crowd audio plays correctly.
+- Boot, main menu and intro videos with audio.
+- **Exhibition**, **Career** (cutscenes and fights), **Title Mode**, **Create a Fighter** and the tutorial.
+- Saving and loading (Memory Stick savedata) and the "Use game data" install.
+- Graphics and audio with no known glitches (3D cutscenes, menu text and fighter introductions included).
 - 2× / 3× internal resolution (handheld / docked), Joy-Con and Pro Controller, two players.
 - **Performance**: fights run at a steady 30 fps (average 29.9, minimum 29.1) at stock clocks (CPU 1020 MHz,
   GPU 307 MHz). Most VFPU (vector unit) code is now translated to native C at recompile time.
@@ -44,8 +39,9 @@ What works:
   **100% save** switch, the save data browser (view and delete, PSP XMB style) and the menu and game language
   (English, Spanish, French, Italian). In the menu **B** confirms and **A** goes back, as in the game.
 - **Cheats** (Europe codes): conditioning, Create a Fighter and career points, reputation, skill points,
-  attributes, skills at 99, credits and money. Apply them on your fighter's screen in Career or Create a Fighter
-  and save the game to keep them.
+  attributes, skills at 99, credits and money. Apply them with the **Apply** button on your fighter's screen in
+  Career or Create a Fighter; a code turns green (**ACTIVE**) once the game's memory holds its values. Save the
+  game to keep them.
 
 Known issues:
 
@@ -94,6 +90,8 @@ Launch it from hbmenu in **application mode** (hold **R** while opening any inst
 (from the Album) there is not enough memory.
 
 ### Settings (`config.txt`)
+
+Most of these can also be changed from the ZR options menu, which writes them back to `config.txt`.
 
 | Key | Default | Meaning |
 |---|---|---|
