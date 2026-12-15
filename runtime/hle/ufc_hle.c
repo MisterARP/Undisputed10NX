@@ -276,26 +276,45 @@ static void net_log(const char *name, Ctx *c, uint32_t r) {
 NET_OK(sceNetAdhocInit) NET_OK(sceNetAdhocTerm) NET_OK(sceNetAdhocctlInit)
 void hle_trace_unique(int seconds);
 void sceNetAdhocMatchingInit(Ctx *c) { net_log("sceNetAdhocMatchingInit", c, 0); hle_trace_unique(90); RET(0); }
-NET_OK(sceNetAdhocMatchingTerm) NET_OK(sceNetAdhocctlDelHandler)
+NET_OK(sceNetAdhocMatchingTerm)
 NET_OK(sceNetAdhocMatchingStop) NET_OK(sceNetAdhocMatchingDelete)
 NET_OK(sceNetAdhocMatchingSetHelloOpt)
 // The adhocctl handler: (event, error, arg). Disconnect and Term report EVENT_DISCONNECT (2) at once, as the
 // PSP does from its adhocctl thread; a game may wait for it before leaving its ad-hoc screens.
 void hle_call_guest(Ctx *c, uint32_t fn, uint32_t a0, uint32_t a1, uint32_t a2);
-static uint32_t g_actl_fn, g_actl_arg;
+// Several handlers can be registered at once (the game adds one when ad hoc starts and another for its
+// search screen), each with its own id; every event goes to all of them. With a single slot the second
+// handler replaced the first, which then never heard the disconnect and left the return to the menu stuck.
+#define ACTL_MAX 4
+static uint32_t g_actl_fn[ACTL_MAX], g_actl_arg[ACTL_MAX];
 static void actl_event(Ctx *c, uint32_t ev, uint32_t err) {
-    if (!g_actl_fn) return;
-    fprintf(stderr, "[NET] handler %08X event %u error %08X\n", g_actl_fn, ev, err);
-    uint32_t save[32];
-    memcpy(save, c->r, sizeof save);
-    hle_call_guest(c, g_actl_fn, ev, err, g_actl_arg);
-    memcpy(c->r, save, sizeof save);
+    for (int k = 0; k < ACTL_MAX; k++) {
+        uint32_t fn = g_actl_fn[k];
+        if (!fn) continue;
+        fprintf(stderr, "[NET] handler %d %08X event %u error %08X\n", k + 1, fn, ev, err);
+        uint32_t save[32];
+        memcpy(save, c->r, sizeof save);
+        hle_call_guest(c, fn, ev, err, g_actl_arg[k]);
+        memcpy(c->r, save, sizeof save);
+    }
 }
 void sceNetAdhocctlAddHandler(Ctx *c) {
-    g_actl_fn = ARG(0);
-    g_actl_arg = ARG(1);
-    net_log("sceNetAdhocctlAddHandler", c, 1);
-    RET(1);
+    int id = 0;
+    for (int k = 0; k < ACTL_MAX && !id; k++)
+        if (!g_actl_fn[k]) {
+            g_actl_fn[k] = ARG(0);
+            g_actl_arg[k] = ARG(1);
+            id = k + 1;
+        }
+    uint32_t r = id ? (uint32_t)id : 0x80410B07u;  // too many handlers
+    net_log("sceNetAdhocctlAddHandler", c, r);
+    RET(r);
+}
+void sceNetAdhocctlDelHandler(Ctx *c) {
+    uint32_t id = ARG(0);
+    if (id >= 1 && id <= ACTL_MAX) g_actl_fn[id - 1] = 0;
+    net_log("sceNetAdhocctlDelHandler", c, 0);
+    RET(0);
 }
 // Adhocctl behaves like a PSP with WLAN on and nobody in range: Connect/Create/Join succeed, the
 // "connected" event reaches the game's handler on the next HLE call after Connect returns (as from the
