@@ -701,6 +701,13 @@ static const char *k_tnl_vs =
     // the GPU discard every triangle that uses it.
     "  if (gl_Position.w > 0.0 && (abs(gl_Position.x) > 8.5 * gl_Position.w || abs(gl_Position.y) > 15.0 * gl_Position.w))\n"
     "    gl_Position = vec4(intBitsToFloat(0x7fc00000));\n"
+    // UndisputedNX: snap x / y to the GE's 1/16-pixel grid (the FBO is 512 PSP pixels across, 256 per NDC unit).
+    // Neighbouring triangles drawn with slightly different matrices then meet exactly, as on the PSP, instead of
+    // leaving one-pixel cracks that show the background as thin lines in the cutscenes.
+    "  else if (gl_Position.w > 0.0) {\n"
+    "    vec2 ndc = gl_Position.xy / gl_Position.w;\n"
+    "    gl_Position.xy = round(ndc * 4096.0) * (1.0 / 4096.0) * gl_Position.w;\n"
+    "  }\n"
     "  float z_psp = gl_Position.z;\n"
     "  float z_gl = z_psp * u_zmap.x + gl_Position.w * u_zmap.y;\n"
     "#ifdef GLR_EARLYZ\n"
