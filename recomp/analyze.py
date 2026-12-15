@@ -110,14 +110,16 @@ class Program:
             j = a - 4
             while j > a - 20 and self.in_text(j) and self.img.u32(j) == 0:
                 j -= 4
-            for x in (self.img.u32(j), self.img.u32(j - 4)):
+            # the jump itself, never its delay slot: a jump at a - 4 would make `a` the delay slot
+            for k in ((j, j - 4) if j < a - 4 else (j - 4,)):
+                x = self.img.u32(k)
                 if x >> 26 == 2 or x == 0x03E00008 or x >> 16 == 0x1000:  # j / jr ra / b
                     return True
         j = a - 4
         while j > a - 20 and self.in_text(j) and self.img.u32(j) == 0:
             j -= 4
         tables = getattr(self, "jump_tables", {})
-        for k in (j, j - 4):
+        for k in ((j, j - 4) if j < a - 4 else (j - 4,)):
             x = self.img.u32(k)
             # jr ra, or a tail call through a register (jr t9), but not a switch's jr: its case labels follow
             if x == 0x03E00008 or x >> 26 == 2 or (x >> 26 == 0 and x & 0x1FFFFF == 0x8 and k not in tables):
