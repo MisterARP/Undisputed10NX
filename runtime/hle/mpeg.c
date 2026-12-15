@@ -20,11 +20,16 @@ static uint32_t g_ring;  // the game uses a single movie at a time
 // Ring accounting kept here, mirrored to the guest struct (the game writes some of those fields itself, which
 // once made the free count exceed the ring size and stopped the feeding: movies froze after ~13 s).
 static uint32_t g_rb_total, g_rb_inring, g_rb_written, g_rb_read;
+static uint32_t g_ring_user;  // the ring pointer the game passes to Put / AvailableSize (not always g_ring)
+static void rb_sync_one(uint32_t rb) {
+    if (!rb) return;
+    mem_w32(rb + RB_READ, g_rb_read);
+    mem_w32(rb + RB_WRITTEN, g_rb_written);
+    mem_w32(rb + RB_FREE, g_rb_total - g_rb_inring);  // free packets: this game reads it so
+}
 static void rb_sync(void) {
-    if (!g_ring) return;
-    mem_w32(g_ring + RB_READ, g_rb_read);
-    mem_w32(g_ring + RB_WRITTEN, g_rb_written);
-    mem_w32(g_ring + RB_FREE, g_rb_total - g_rb_inring);  // free packets: this game reads it so
+    rb_sync_one(g_ring);
+    if (g_ring_user != g_ring) rb_sync_one(g_ring_user);
 }
 static void rb_release(uint32_t n) {
     if (n > g_rb_inring) n = g_rb_inring;
@@ -210,13 +215,16 @@ void sceMpegFlushAllStream(Ctx *c) {
 }
 
 void sceMpegRingbufferAvailableSize(Ctx *c) {
-    if (ARG(0) == g_ring && g_ring) { RET(g_rb_total - g_rb_inring); return; }
+    static int noted;
+    if (ARG(0) != g_ring && !noted) { noted = 1; fprintf(stderr, "[MPEG] AvailableSize on %08X, mpeg ring %08X\n", ARG(0), g_ring); }
+    if (g_rb_total) { g_ring_user = ARG(0); RET(g_rb_total - g_rb_inring); return; }
     RET(mem_r32(ARG(0) + RB_FREE));
 }
 
 // (ringbuf, numPackets, available): pull data through the game's callback
 void sceMpegRingbufferPut(Ctx *c) {
     uint32_t rb = ARG(0), want = ARG(1), total = g_rb_total ? g_rb_total : mem_r32(rb + RB_PACKETS);
+    g_ring_user = rb;
     uint32_t free_ = total - g_rb_inring;
     if (want > free_) want = free_;
     uint32_t added = 0;
