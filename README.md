@@ -12,7 +12,8 @@ as a `.nro`, linked against an HLE runtime that replaces the PSP's firmware, GPU
 
 > [!NOTE]
 > **Status: playable, still in development.** Exhibition and Career mode (cutscenes and fights) run on a real
-> Switch with audio, at stock CPU/GPU/memory clocks (no overclock needed). See [Current status](#current-status)
+> Switch with audio, at stock CPU/GPU/memory clocks (no overclock needed). Fights are not at full speed yet
+> (about 21–26 fps). See [Current status](#current-status)
 > and [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Supported edition
@@ -27,20 +28,21 @@ UFC Undisputed 3 was never released for PSP: the only PSP entry is the 2010 one.
 
 What works:
 
-- Boot, main menu and intro videos with audio.
+- Boot, main menu, and intro videos with audio; the intro videos now play in full and chain into each other.
 - **Exhibition** fights, with no graphics or audio glitches.
-- **Career** mode: cutscenes and fights.
+- **Career** mode: cutscenes and fights. The Career menu text no longer overlaps (GE stencil is emulated).
 - Saving and loading (Memory Stick savedata), tutorial.
+- **Use game data**: the game data install now completes and is used.
+- **Ad-hoc**: searching for a match no longer crashes.
 - 2× / 3× internal resolution (handheld / docked), Joy-Con and Pro Controller, two players.
 
 Known issues:
 
-- Brief line artifacts in some cutscenes (fix being tested).
-- Overlapping text in the Career menu.
-- The "Use game data" option is not saved, so game data cannot be installed.
-- Create a Fighter freezes when you go back.
-- Some videos are cut short.
-- Performance still needs work; a deko3d renderer is planned.
+- Thin lines in some 3D cutscenes: a fix (GE-style primitive culling) is in testing.
+- Ad-hoc: going back to the menu leaves the loading transition looping (being worked on).
+- Fighter introductions: the frame rate drops and the crowd audio cuts out.
+- Fights run at about 21–26 fps at stock clocks; performance work continues and a deko3d renderer is planned.
+- Create a Fighter: the freeze when going back has not been re-checked yet.
 
 ## Installation (web installer)
 
