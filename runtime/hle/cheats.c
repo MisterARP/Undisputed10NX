@@ -123,6 +123,21 @@ int cheats_apply(int i) {
     return 1;
 }
 
+// 1 when memory already holds every value the cheat writes (read only, safe on any screen).
+int cheats_is_applied(int i) {
+    if (!g_mem || i < 0 || i >= N_CHEATS) return 0;
+    parse_all();
+    if (!s_nops[i]) return 0;
+    for (int k = 0; k < s_nops[i]; k++) {
+        const Op *o = &s_ops[i][k];
+        uint32_t cur = 0;
+        if (!addr_ok(o->addr, o->width)) return 0;
+        memcpy(&cur, host(o->addr), o->width);
+        if (cur != o->val) return 0;
+    }
+    return 1;
+}
+
 void cheats_tick(void) {}  // nothing runs every frame any more (see cheats_apply)
 
 // Log what each cheat address holds now (checks the codes against this disc).

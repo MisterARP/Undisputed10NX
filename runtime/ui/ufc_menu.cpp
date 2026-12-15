@@ -39,7 +39,7 @@ enum Str {
     S_PERF, S_PERF_OFF, S_PERF_FPS, S_PERF_FULL, S_PERF_HELP,
     S_DEFAULTS, S_DEFAULTS_DONE,
     S_ON, S_OFF,
-    S_CHEATS_INTRO, S_CHEATS_ACTIVE, S_CHEAT_CONFLICT, S_APPLY, S_CHEAT_APPLIED, S_CHEAT_NOT_HERE,
+    S_CHEATS_INTRO, S_CHEATS_ACTIVE, S_CHEAT_CONFLICT, S_APPLY, S_ACTIVE, S_CHEAT_APPLIED, S_CHEAT_NOT_HERE,
     S_SAVE100, S_SAVE100_HELP, S_SAVE100_MISSING, S_SAVE100_FOUND,
     S_SAVES_INTRO, S_SAVES_EMPTY, S_SAVES_DELETE_Q, S_SAVES_DELETE_WARN, S_DELETE, S_CANCEL, S_SAVES_DELETED,
     S_SAVES_FAILED, S_SAVES_USING_100, S_SAVES_PRESS_A,
@@ -91,6 +91,7 @@ static const char *const k_str[S_COUNT][L_N] = {
     {"Turned off \"%s\": both change the same value.", "Se apagó \"%s\": los dos cambian el mismo valor.",
      "\"%s\" désactivé : les deux modifient la même valeur.", "\"%s\" spento: entrambi cambiano lo stesso valore."},
     {"APPLY", "APLICAR", "APPLIQUER", "APPLICA"},
+    {"ACTIVE", "ACTIVO", "ACTIF", "ATTIVO"},
     {"Applied: %s. Save your game to keep it.", "Aplicado: %s. Guarda la partida para conservarlo.",
      "Appliqué : %s. Sauvegardez pour le garder.", "Applicato: %s. Salva la partita per mantenerlo."},
     {"\"%s\" can't be applied on this screen. Go to your fighter's screen in Career or Create a Fighter and try again.",
@@ -395,7 +396,7 @@ static bool toggle_row(const char *id, const char *label, const char *desc, bool
                 ImGui::GetColorU32(ImGuiCol_TextDisabled), desc, nullptr, wrap);
     // switch on the right
     float sw = 92.f, sh = 40.f, sx = p.x + w - sw - 18.f, sy = p.y + (h - sh) * 0.5f;
-    dl->AddRectFilled(ImVec2(sx, sy), ImVec2(sx + sw, sy + sh), on ? IM_COL32(200, 30, 36, 255) : IM_COL32(70, 72, 80, 255),
+    dl->AddRectFilled(ImVec2(sx, sy), ImVec2(sx + sw, sy + sh), on ? IM_COL32(40, 160, 75, 255) : IM_COL32(70, 72, 80, 255),
                       sh * 0.5f);
     float kx = on ? sx + sw - sh * 0.5f : sx + sh * 0.5f;
     dl->AddCircleFilled(ImVec2(kx, sy + sh * 0.5f), sh * 0.5f - 4.f, IM_COL32(245, 245, 245, 255));
@@ -408,7 +409,7 @@ static bool toggle_row(const char *id, const char *label, const char *desc, bool
 }
 
 // A full-width row with a description and an action pill on the right. Returns true when pressed.
-static bool action_row(const char *id, const char *label, const char *desc, const char *action) {
+static bool action_row(const char *id, const char *label, const char *desc, const char *action, bool done = false) {
     ImGui::PushID(id);
     float w = ImGui::GetContentRegionAvail().x;
     ImVec2 as = ImGui::CalcTextSize(action);
@@ -424,7 +425,9 @@ static bool action_row(const char *id, const char *label, const char *desc, cons
                 ImGui::GetColorU32(ImGuiCol_TextDisabled), desc, nullptr, wrap);
     float ph = as.y + 16.f, px = p.x + w - pw - 18.f, py = p.y + (h - ph) * 0.5f;
     dl->AddRectFilled(ImVec2(px, py), ImVec2(px + pw, py + ph),
-                      focused ? IM_COL32(200, 30, 36, 255) : IM_COL32(70, 72, 80, 255), ph * 0.5f);
+                      done ? (focused ? IM_COL32(60, 190, 90, 255) : IM_COL32(40, 150, 70, 255))
+                           : (focused ? IM_COL32(200, 30, 36, 255) : IM_COL32(70, 72, 80, 255)),
+                      ph * 0.5f);
     dl->AddText(ImVec2(px + 18.f, py + 8.f), IM_COL32(255, 255, 255, 240), action);
     ImGui::PopID();
     return pressed;
@@ -516,7 +519,8 @@ static void cheats_section(bool first_frame) {
     section_gap();
     for (int i = 0; i < cheats_count(); i++) {
         const char *const *t = k_cheat_text[i][s_lang];
-        if (action_row(cheats_id(i), t[0], t[1], T(S_APPLY))) {
+        bool done = cheats_is_applied(i);
+        if (action_row(cheats_id(i), t[0], t[1], done ? T(S_ACTIVE) : T(S_APPLY), done)) {
             char msg[320];
             snprintf(msg, sizeof msg, cheats_apply(i) ? T(S_CHEAT_APPLIED) : T(S_CHEAT_NOT_HERE), t[0]);
             notice(msg);
