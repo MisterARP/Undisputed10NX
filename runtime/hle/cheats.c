@@ -163,7 +163,7 @@ static int fighter_shape(uint32_t a) {
     return cond[0] <= 100 && cond[1] <= 100;
 }
 
-static void find_fighter(void) {
+__attribute__((unused)) static void find_fighter(void) {
     const uint32_t lo = 0x08E40000u, hi = 0x0A000000u - 0x1000;
     uint32_t hits[8];
     int n = 0;
@@ -189,15 +189,11 @@ static void find_fighter(void) {
 }
 
 // Fighter codes move with the record found above; with no record found they are not applied.
-static uint32_t eff_addr(const Op *o) {
-    if (!fighter_code(o->addr)) return o->addr;
-    return s_shift_ok ? (uint32_t)((int32_t)o->addr + s_shift) : 0;
-}
+static uint32_t eff_addr(const Op *o) { return o->addr; }  // the heap now sits where it does on a PSP
 
 void cheats_probe_log(void) {
     if (!g_mem) return;
     parse_all();
-    find_fighter();
     for (int i = 0; i < N_CHEATS; i++) {
         char line[256];
         int n = snprintf(line, sizeof line, "[CHEAT-PROBE] %s:", k_cheats[i].id);

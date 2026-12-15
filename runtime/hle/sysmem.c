@@ -98,7 +98,17 @@ void sysmem_free(uint32_t addr) {
 static uint32_t g_block_uid[MAX_BLOCK_UIDS];
 
 void sceKernelAllocPartitionMemory(Ctx *c) {
-    uint32_t addr = sysmem_alloc(ARG(3), (int)ARG(2), ARG(4), 0x100);
+    // Types 3/4 (low/high aligned) take the alignment in the address argument. The game allocates its whole
+    // heap this way (type 3, 4 KB): ignoring it put the heap 0x700 bytes lower than on a PSP, so every heap
+    // address differed from the console's (the cheat codes use those addresses).
+    int type = (int)ARG(2);
+    uint32_t align = 0x100, at = ARG(4);
+    if (type == 3 || type == 4) {
+        if (at > align && !(at & (at - 1))) align = at;
+        type -= 3;
+        at = 0;
+    }
+    uint32_t addr = sysmem_alloc(ARG(3), type, at, align);
     HLOG("  alloc '%s' size=%x type=%u -> %08X\n", (char *)host(ARG(1)), ARG(3), ARG(2), addr);
     if (!addr) { RET(SCE_KERNEL_ERROR_NO_MEMORY); return; }
     for (int k = 1; k < MAX_BLOCK_UIDS; k++)
