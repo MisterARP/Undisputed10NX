@@ -178,6 +178,7 @@ static RecompFunc find_func(uint32_t addr) {
 }
 #endif
 
+void game_trap_dump(Ctx *c);
 void recomp_trap(Ctx *c, uint32_t pc, const char *why) {
     fprintf(stderr, "TRAP at %08X: %s (ra=%08X sp=%08X)\n", pc, why, c->r[31], c->r[29]);
     for (int k = 0; k < 32; k += 4)
@@ -196,6 +197,7 @@ void recomp_trap(Ctx *c, uint32_t pc, const char *why) {
         }
     }
     fprintf(stderr, "  overlay=%08X id=%u\n", mem_r32(0x08D75A80), mem_r32(0x08D75A84));
+    game_trap_dump(c);
     fprintf(stderr, "[AT] fail TRAP %08X\n", pc);
     exit(1);
 }

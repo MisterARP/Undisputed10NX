@@ -71,3 +71,15 @@ uint32_t t5stage_frames(void) { return 0; }
 
 // $gp from the EBOOT's sceModuleInfo (UFC Undisputed 2010, ULES01410).
 uint32_t game_module_gp(void) { return 0x08C31584u; }
+
+// Extra state printed when a TRAP stops the game: the Ad-hoc matching manager (gp-0x7F44) and its peer list.
+#include <stdio.h>
+#include "recomp.h"
+void game_trap_dump(Ctx *c) {
+    uint32_t m = mem_r32(0x08C31584u - 0x7F44u);
+    fprintf(stderr, "  matching mgr=%08X", m);
+    if (m >= 0x08800000u && m < 0x09FFF000u)
+        for (uint32_t o = 0x430; o < 0x480; o += 4) fprintf(stderr, "%s%03X:%08X", o % 16 ? " " : "\n   ", o, mem_r32(m + o));
+    uint32_t sp = c->r[29];
+    fprintf(stderr, "\n  sp+34=%08X sp+38=%08X sp+3C=%08X\n", mem_r32(sp + 0x34), mem_r32(sp + 0x38), mem_r32(sp + 0x3C));
+}
