@@ -662,6 +662,7 @@ void sceKernelDeleteThread(Ctx *c) {
 }
 
 void sceKernelGetThreadId(Ctx *c) { RET(tls_self->id); }
+uint32_t hle_current_thread_id(void) { return tls_self ? tls_self->id : 0; }
 
 void sceKernelGetThreadCurrentPriority(Ctx *c) { RET(tls_self->prio); }
 

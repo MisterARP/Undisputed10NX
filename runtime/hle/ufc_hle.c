@@ -274,7 +274,9 @@ static void net_log(const char *name, Ctx *c, uint32_t r) {
 #define NET_UNAVAILABLE(name) void name(Ctx *c) { net_log(#name, c, 0x80410D07u); RET(0x80410D07u); }
 #define NET_OK(name) void name(Ctx *c) { net_log(#name, c, 0); RET(0); }
 NET_OK(sceNetAdhocInit) NET_OK(sceNetAdhocTerm) NET_OK(sceNetAdhocctlInit)
-NET_OK(sceNetAdhocMatchingInit) NET_OK(sceNetAdhocMatchingTerm) NET_OK(sceNetAdhocctlDelHandler)
+NET_OK(sceNetAdhocMatchingInit)
+void hle_trace_unique(int seconds);
+void sceNetAdhocMatchingTerm(Ctx *c) { net_log("sceNetAdhocMatchingTerm", c, 0); hle_trace_unique(20); RET(0); } NET_OK(sceNetAdhocctlDelHandler)
 NET_OK(sceNetAdhocMatchingStop) NET_OK(sceNetAdhocMatchingDelete)
 NET_OK(sceNetAdhocMatchingSetHelloOpt)
 // The adhocctl handler: (event, error, arg). Disconnect and Term report EVENT_DISCONNECT (2) at once, as the
