@@ -1,5 +1,6 @@
 // Routes calls to imported stubs to their HLE implementation.
 #include <stdlib.h>
+#include <string.h>
 #if !defined(__EMSCRIPTEN__) && !defined(__SWITCH__)
 #include <execinfo.h>
 #endif
@@ -42,9 +43,39 @@ extern volatile uint32_t g_nx_last_hle_ra;
 extern volatile uint32_t g_nx_last_hle_args[4];
 #endif
 
+// Bring-up trace (UndisputedNX): the first HLE_TRACE_FIRST calls in full, then every 3 s the most
+// called imports, so a log from the console shows where the game is waiting.
+#define HLE_TRACE_FIRST 1500
+static uint32_t *g_calls;
+static void trace(Ctx *c, uint32_t idx) {
+    static unsigned first;
+    static uint64_t last;
+    if (!g_calls) g_calls = calloc(g_import_count, sizeof *g_calls);
+    g_calls[idx]++;
+    if (first < HLE_TRACE_FIRST) {
+        first++;
+        fprintf(stderr, "[HLE] %s(%08X, %08X, %08X, %08X) ra=%08X\n", g_imports[idx].name, c->r[4], c->r[5],
+                c->r[6], c->r[7], c->r[31]);
+    }
+    uint64_t now = hle_time_us();
+    if (now - last < 3000000) return;
+    last = now;
+    fprintf(stderr, "[HLE-TOP]");
+    for (int n = 0; n < 8; n++) {
+        unsigned best = 0;
+        for (unsigned k = 1; k < g_import_count; k++) if (g_calls[k] > g_calls[best]) best = k;
+        if (!g_calls[best]) break;
+        fprintf(stderr, " %s=%u", g_imports[best].name, g_calls[best]);
+        g_calls[best] = 0;
+    }
+    fprintf(stderr, " | ultima=%s ra=%08X\n", g_imports[idx].name, c->r[31]);
+    memset(g_calls, 0, g_import_count * sizeof *g_calls);
+}
+
 void hle_call(Ctx *c, uint32_t idx) {
     const ImportEntry *e = &g_imports[idx];
     HleFunc fn = g_resolved[idx];
+    trace(c, idx);
 #ifdef __SWITCH__
     g_nx_last_hle_name = e->name;
     g_nx_last_hle_ra = c->r[31];
