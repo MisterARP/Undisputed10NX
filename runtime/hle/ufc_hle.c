@@ -297,15 +297,59 @@ void sceNetAdhocctlAddHandler(Ctx *c) {
     net_log("sceNetAdhocctlAddHandler", c, 1);
     RET(1);
 }
-void sceNetAdhocctlDisconnect(Ctx *c) { net_log("sceNetAdhocctlDisconnect", c, 0); actl_event(c, 2, 0); RET(0); }
-void sceNetAdhocctlTerm(Ctx *c) { net_log("sceNetAdhocctlTerm", c, 0); RET(0); }
+// Adhocctl behaves like a PSP with WLAN on and nobody in range: Connect/Create/Join succeed, the
+// "connected" event reaches the game's handler on its next GetState poll, and Disconnect ends it. Failing
+// Connect sent the game down an error path that left the return to the main menu stuck in its transition.
+static int g_actl_state, g_actl_pending;
+static uint8_t g_actl_group[8];
+static void actl_connect(Ctx *c, const char *name) {
+    memset(g_actl_group, 0, sizeof g_actl_group);
+    if (ARG(0)) for (int k = 0; k < 8; k++) g_actl_group[k] = mem_r8(ARG(0) + k);
+    g_actl_state = 1;
+    g_actl_pending = 1;
+    net_log(name, c, 0);
+    RET(0);
+}
+void sceNetAdhocctlConnect(Ctx *c) { actl_connect(c, "sceNetAdhocctlConnect"); }
+void sceNetAdhocctlCreate(Ctx *c) { actl_connect(c, "sceNetAdhocctlCreate"); }
+void sceNetAdhocctlJoin(Ctx *c) { actl_connect(c, "sceNetAdhocctlJoin"); }
+void sceNetAdhocctlDisconnect(Ctx *c) {
+    net_log("sceNetAdhocctlDisconnect", c, 0);
+    g_actl_pending = 0;
+    if (g_actl_state) {
+        g_actl_state = 0;
+        actl_event(c, 2, 0);
+    }
+    RET(0);
+}
+void sceNetAdhocctlTerm(Ctx *c) {
+    net_log("sceNetAdhocctlTerm", c, 0);
+    g_actl_state = g_actl_pending = 0;
+    RET(0);
+}
 void sceNetAdhocctlGetState(Ctx *c) {
-    if (ARG(0)) mem_w32(ARG(0), 0);  // disconnected
+    if (g_actl_pending) {
+        g_actl_pending = 0;
+        actl_event(c, 1, 0);  // connected
+    }
+    if (ARG(0)) mem_w32(ARG(0), (uint32_t)g_actl_state);
     net_log("sceNetAdhocctlGetState", c, 0);
     RET(0);
 }
-NET_UNAVAILABLE(sceNetAdhocctlConnect) NET_UNAVAILABLE(sceNetAdhocctlCreate) NET_UNAVAILABLE(sceNetAdhocctlJoin)
-NET_UNAVAILABLE(sceNetAdhocctlGetParameter) NET_UNAVAILABLE(sceNetAdhocPdpCreate) NET_UNAVAILABLE(sceNetAdhocPdpDelete)
+void sceNetAdhocctlGetParameter(Ctx *c) {  // channel, group name, BSSID, nickname
+    uint32_t p = ARG(0);
+    if (p) {
+        mem_w32(p, 1);
+        for (int k = 0; k < 8; k++) mem_w8(p + 4 + k, g_actl_group[k]);
+        static const uint8_t mac[6] = {0x02, 0x00, 0x00, 0x00, 0x00, 0x01};
+        for (int k = 0; k < 6; k++) mem_w8(p + 12 + k, mac[k]);
+        const char *nick = "Switch";
+        for (int k = 0; k < 128; k++) mem_w8(p + 18 + k, k < 6 ? (uint8_t)nick[k] : 0);
+    }
+    net_log("sceNetAdhocctlGetParameter", c, 0);
+    RET(0);
+}
+NET_UNAVAILABLE(sceNetAdhocPdpCreate) NET_UNAVAILABLE(sceNetAdhocPdpDelete)
 NET_UNAVAILABLE(sceNetAdhocPdpSend) NET_UNAVAILABLE(sceNetAdhocPdpRecv) NET_UNAVAILABLE(sceNetAdhocPtpOpen)
 NET_UNAVAILABLE(sceNetAdhocPtpConnect) NET_UNAVAILABLE(sceNetAdhocPtpListen) NET_UNAVAILABLE(sceNetAdhocPtpAccept)
 NET_UNAVAILABLE(sceNetAdhocPtpSend) NET_UNAVAILABLE(sceNetAdhocPtpRecv) NET_UNAVAILABLE(sceNetAdhocPtpFlush)
