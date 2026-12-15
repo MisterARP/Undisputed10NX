@@ -11,9 +11,8 @@ as a `.nro`, linked against an HLE runtime that replaces the PSP's firmware, GPU
 > for your console only: do not share it.
 
 > [!NOTE]
-> **Status: playable, still in development.** All game modes run on a real
-> Switch with audio, at stock CPU/GPU/memory clocks (no overclock needed), at a steady 30 fps in fights. Every mode
-> works except Ad-hoc. See [Current status](#current-status)
+> **Status: fully playable; first release in preparation.** Every game mode runs on a real Switch with audio, at
+> stock CPU/GPU/memory clocks (no overclock needed), at a steady 30 fps in fights. See [Current status](#current-status)
 > and [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Supported edition
@@ -43,13 +42,16 @@ What works:
   Career or Create a Fighter; a code turns green (**ACTIVE**) once the game's memory holds its values. Save the
   game to keep them.
 
-Known issues:
+- **Ad-hoc**: with no other console in range, the Ad-hoc options show the game's error and return to the main menu
+  without crashing or looping.
 
-- **Ad-hoc** (pending): there is no local wireless play. The Ad-hoc options must not crash the game and must show
-  the error and return to the main menu; today, searching for a match no longer closes the game, but going back to
-  the menu can leave the loading transition looping.
+What is left:
+
 - **Loading times**: loads take 4 to 18 s. Reading the ISO takes under 0.3 s of that; the rest is the game's own
   code and waiting, which is being looked at.
+- **VFPU**: about 230 vector-unit instructions are still interpreted instead of translated to native C.
+- **Hosted web installer** ([docs/WEB_INSTALLER.md](docs/WEB_INSTALLER.md)).
+- Optional: a deko3d renderer, and real Ad-hoc play between consoles.
 
 ## Installation (web installer)
 
