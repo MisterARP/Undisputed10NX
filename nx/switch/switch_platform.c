@@ -160,7 +160,7 @@ static void fatal_console_msg(const char *msg) {
     fsdevCommitDevice("sdmc");
 
     consoleInit(NULL);
-    printf("\nUndisputedNX - Startup error\n\n%s\n\n", msg);
+    printf("\nUndisputed10NX - Startup error\n\n%s\n\n", msg);
     printf("Place the files in: %s/\n", TKDR_SD_ROOT);
     printf("Log: %s\n\n", TKDR_LOG_PATH);
     printf("Press + (or wait 8s) to exit...\n");
@@ -214,7 +214,7 @@ void tkdr_switch_init(const char **out_image, const char **out_iso) {
     }
 
     fprintf(stderr, "\n=======================================================\n");
-    fprintf(stderr, "NEW SESSION UndisputedNX (build %s)\n", TKDR_BUILD_ID);
+    fprintf(stderr, "NEW SESSION Undisputed10NX (build %s)\n", TKDR_BUILD_ID);
     fprintf(stderr, "=======================================================\n");
     if (nxlink) fprintf(stderr, "[AT] mark boot frame=0\n");
     {

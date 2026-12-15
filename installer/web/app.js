@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// UndisputedNX web installer: builds the Switch port from the player's own ISO, entirely in this browser.
+// Undisputed10NX web installer: builds the Switch port from the player's own ISO, entirely in this browser.
 import { Iso, discId, sha256hex } from "./iso.js";
 import { downloadZip } from "https://cdn.jsdelivr.net/npm/client-zip@2.6.0/+esm";
 
@@ -146,16 +146,16 @@ async function build(file) {
   ];
   const zip = downloadZip(entries);
   if (window.showSaveFilePicker) {
-    const h = await showSaveFilePicker({ suggestedName: "UndisputedNX.zip" });
+    const h = await showSaveFilePicker({ suggestedName: "Undisputed10NX.zip" });
     await zip.body.pipeTo(await h.createWritable());
   } else {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(await zip.blob());
-    a.download = "UndisputedNX.zip";
+    a.download = "Undisputed10NX.zip";
     a.click();
   }
   step("package", "ok");
-  $("msg").textContent = "Done! Unzip UndisputedNX.zip to the root of your microSD card.";
+  $("msg").textContent = "Done! Unzip Undisputed10NX.zip to the root of your microSD card.";
 }
 
 $("go").onclick = () => {

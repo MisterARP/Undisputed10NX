@@ -1,4 +1,4 @@
-<h1 align=center>UndisputedNX</h1>
+<h1 align=center>Undisputed10NX</h1>
 
 <p align=center><b>UFC Undisputed 2010 (PSP) as native homebrew for Nintendo Switch.</b></p>
 
@@ -12,8 +12,8 @@ as a `.nro`, linked against an HLE runtime that replaces the PSP's firmware, GPU
 
 > [!NOTE]
 > **Status: playable, still in development.** Exhibition and Career mode (cutscenes and fights) run on a real
-> Switch with audio, at stock CPU/GPU/memory clocks (no overclock needed). Fights are not at full speed yet
-> (about 21–26 fps). See [Current status](#current-status)
+> Switch with audio, at stock CPU/GPU/memory clocks (no overclock needed). 3D scenes average about 29 fps; the
+> target is a steady 30. See [Current status](#current-status)
 > and [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Supported edition
@@ -36,14 +36,16 @@ What works:
 - Saving and loading (Memory Stick savedata), tutorial.
 - **Use game data**: the game data install now completes and is used.
 - **3D cutscenes**: the thin lines are gone (GPU line primitives are now clipped).
+- **Fighter introductions**: the crowd audio plays correctly.
 - 2× / 3× internal resolution (handheld / docked), Joy-Con and Pro Controller, two players.
 
 Known issues:
 
-- **Ad-hoc**: the search can now be cancelled, but searching for a match still closes the game after a few seconds
-  (a network function is not implemented yet), and going back to the menu can leave the loading transition looping.
-- Fighter introductions: the frame rate drops and the crowd audio goes silent (it comes back when the fight starts).
-- Fights run at about 21–26 fps at stock clocks; the target is 30 fps without overclocking, and a deko3d renderer is planned.
+- **Performance**: at stock clocks (CPU 1020 MHz, GPU 307 MHz) 3D scenes average about 29 fps (minimum 26), up from
+  about 22 after optimizing the thread scheduler and caching indirect calls. The target is a steady 30 fps without
+  overclocking. Next steps: batching draw calls, translating VFPU code, and a deko3d renderer.
+- **Ad-hoc** (secondary): searching for a match no longer closes the game, but going back to the menu can leave the
+  loading transition looping.
 
 ## Installation (web installer)
 
@@ -51,7 +53,7 @@ You need Windows 10 or 11, Python 3.11 or newer, [devkitPro](https://devkitpro.o
 `switch-sdl2`, `switch-mesa` and `switch-ffmpeg`), about 4 GB of free space and your ISO.
 
 1. Download this repository (**Code → Download ZIP** button) and unzip it.
-2. Double-click **`Install UndisputedNX.bat`**. A page opens in your browser, served only from your
+2. Double-click **`Install Undisputed10NX.bat`**. A page opens in your browser, served only from your
    own PC (`127.0.0.1`).
 3. Paste the path to your ISO and click **Build the port**. The installer:
    1. checks that the ISO is `ULES01410` and that the EBOOT is the supported version;

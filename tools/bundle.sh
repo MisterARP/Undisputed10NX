@@ -25,7 +25,7 @@ cp -r "$NEWLIB/include/." "$OUT/include/"
 
 # licences of everything in the bundle
 mkdir -p "$OUT/licenses"
-cp "$ROOT/LICENSE" "$OUT/licenses/UndisputedNX.txt"
+cp "$ROOT/LICENSE" "$OUT/licenses/Undisputed10NX.txt"
 cp "$ROOT/THIRD_PARTY_NOTICES.md" "$OUT/licenses/"
 cp -r "$DKP/licenses/." "$OUT/licenses/devkitpro/" 2>/dev/null || true
 
