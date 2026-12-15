@@ -35,13 +35,13 @@ What works:
 - **Create a Fighter**: you can enter and leave it without freezing.
 - Saving and loading (Memory Stick savedata), tutorial.
 - **Use game data**: the game data install now completes and is used.
-- **Ad-hoc**: searching for a match no longer crashes.
+- **3D cutscenes**: the thin lines are gone (GPU line primitives are now clipped).
 - 2× / 3× internal resolution (handheld / docked), Joy-Con and Pro Controller, two players.
 
 Known issues:
 
-- Thin lines still appear in some 3D cutscenes.
-- Ad-hoc → Search for match: going back to the menu leaves the loading transition looping (it no longer crashes).
+- **Ad-hoc**: the search can now be cancelled, but searching for a match still closes the game after a few seconds
+  (a network function is not implemented yet), and going back to the menu can leave the loading transition looping.
 - Fighter introductions: the frame rate drops and the crowd audio goes silent (it comes back when the fight starts).
 - Fights run at about 21–26 fps at stock clocks; the target is 30 fps without overclocking, and a deko3d renderer is planned.
 
