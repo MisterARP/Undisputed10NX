@@ -170,7 +170,14 @@ void tkdr_switch_init(const char **out_image, const char **out_iso) {
 
     int chdir_rc = chdir(TKDR_SD_ROOT);
 
-    FILE *logf = freopen(TKDR_LOG_PATH, "a", stderr);
+    // Launched from the PC with nxlink (hbmenu netloader, tools/devkitnx): the log goes to the PC instead
+    // of the SD card, so each test needs no copying.
+    int nxlink = __nxlink_host.s_addr != 0 && R_SUCCEEDED(socketInitializeDefault()) && nxlinkStdio() >= 0;
+    FILE *logf = nxlink ? NULL : freopen(TKDR_LOG_PATH, "a", stderr);
+    if (nxlink) {
+        setvbuf(stderr, NULL, _IOLBF, 0);
+        setvbuf(stdout, NULL, _IOLBF, 0);
+    }
     if (logf) {
         setvbuf(stderr, NULL, _IOLBF, 0);
         if (dup2(fileno(stderr), fileno(stdout)) >= 0) {
@@ -181,6 +188,7 @@ void tkdr_switch_init(const char **out_image, const char **out_iso) {
     fprintf(stderr, "\n=======================================================\n");
     fprintf(stderr, "NUEVA SESION UndisputedNX (build %s)\n", TKDR_BUILD_ID);
     fprintf(stderr, "=======================================================\n");
+    if (nxlink) fprintf(stderr, "[AT] mark boot frame=0\n");
     {
         const char *what;
         if (R_SUCCEEDED(rc)) what = "montado ahora";

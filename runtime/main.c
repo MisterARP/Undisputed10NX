@@ -180,6 +180,7 @@ static RecompFunc find_func(uint32_t addr) {
 
 void recomp_trap(Ctx *c, uint32_t pc, const char *why) {
     fprintf(stderr, "TRAP at %08X: %s (ra=%08X sp=%08X)\n", pc, why, c->r[31], c->r[29]);
+    fprintf(stderr, "[AT] fail TRAP %08X\n", pc);
     exit(1);
 }
 
