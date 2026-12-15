@@ -265,14 +265,43 @@ void sceNetGetLocalEtherAddr(Ctx *c) {
     for (int k = 0; k < 6; k++) mem_w8(ARG(0) + k, mac[k]);
     RET(0);
 }
-#define NET_UNAVAILABLE(name) void name(Ctx *c) { RET(0x80410D07u); }
-#define NET_OK(name) void name(Ctx *c) { RET(0); }
-NET_OK(sceNetAdhocInit) NET_OK(sceNetAdhocTerm) NET_OK(sceNetAdhocctlInit) NET_OK(sceNetAdhocctlTerm)
+// [NET] log of the networking calls (the first 400), to see what an ad-hoc screen waits for.
+static void net_log(const char *name, Ctx *c, uint32_t r) {
+    static int n;
+    if (n++ < 400)
+        fprintf(stderr, "[NET] %s(%08X, %08X, %08X) -> %08X ra=%08X\n", name, c->r[4], c->r[5], c->r[6], r, c->r[31]);
+}
+#define NET_UNAVAILABLE(name) void name(Ctx *c) { net_log(#name, c, 0x80410D07u); RET(0x80410D07u); }
+#define NET_OK(name) void name(Ctx *c) { net_log(#name, c, 0); RET(0); }
+NET_OK(sceNetAdhocInit) NET_OK(sceNetAdhocTerm) NET_OK(sceNetAdhocctlInit)
 NET_OK(sceNetAdhocMatchingInit) NET_OK(sceNetAdhocMatchingTerm) NET_OK(sceNetAdhocctlDelHandler)
-NET_OK(sceNetAdhocctlDisconnect) NET_OK(sceNetAdhocMatchingStop) NET_OK(sceNetAdhocMatchingDelete)
+NET_OK(sceNetAdhocMatchingStop) NET_OK(sceNetAdhocMatchingDelete)
 NET_OK(sceNetAdhocMatchingSetHelloOpt)
-void sceNetAdhocctlAddHandler(Ctx *c) { RET(1); }
-void sceNetAdhocctlGetState(Ctx *c) { if (ARG(0)) mem_w32(ARG(0), 0); RET(0); }  // disconnected
+// The adhocctl handler: (event, error, arg). Disconnect and Term report EVENT_DISCONNECT (2) at once, as the
+// PSP does from its adhocctl thread; a game may wait for it before leaving its ad-hoc screens.
+void hle_call_guest(Ctx *c, uint32_t fn, uint32_t a0, uint32_t a1, uint32_t a2);
+static uint32_t g_actl_fn, g_actl_arg;
+static void actl_event(Ctx *c, uint32_t ev, uint32_t err) {
+    if (!g_actl_fn) return;
+    fprintf(stderr, "[NET] handler %08X event %u error %08X\n", g_actl_fn, ev, err);
+    uint32_t save[32];
+    memcpy(save, c->r, sizeof save);
+    hle_call_guest(c, g_actl_fn, ev, err, g_actl_arg);
+    memcpy(c->r, save, sizeof save);
+}
+void sceNetAdhocctlAddHandler(Ctx *c) {
+    g_actl_fn = ARG(0);
+    g_actl_arg = ARG(1);
+    net_log("sceNetAdhocctlAddHandler", c, 1);
+    RET(1);
+}
+void sceNetAdhocctlDisconnect(Ctx *c) { net_log("sceNetAdhocctlDisconnect", c, 0); actl_event(c, 2, 0); RET(0); }
+void sceNetAdhocctlTerm(Ctx *c) { net_log("sceNetAdhocctlTerm", c, 0); RET(0); }
+void sceNetAdhocctlGetState(Ctx *c) {
+    if (ARG(0)) mem_w32(ARG(0), 0);  // disconnected
+    net_log("sceNetAdhocctlGetState", c, 0);
+    RET(0);
+}
 NET_UNAVAILABLE(sceNetAdhocctlConnect) NET_UNAVAILABLE(sceNetAdhocctlCreate) NET_UNAVAILABLE(sceNetAdhocctlJoin)
 NET_UNAVAILABLE(sceNetAdhocctlGetParameter) NET_UNAVAILABLE(sceNetAdhocPdpCreate) NET_UNAVAILABLE(sceNetAdhocPdpDelete)
 NET_UNAVAILABLE(sceNetAdhocPdpSend) NET_UNAVAILABLE(sceNetAdhocPdpRecv) NET_UNAVAILABLE(sceNetAdhocPtpOpen)
