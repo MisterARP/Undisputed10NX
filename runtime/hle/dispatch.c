@@ -88,7 +88,7 @@ static void trace(Ctx *c, uint32_t idx) {
 // arguments and thread: shows what a stuck screen loops on.
 uint32_t hle_current_thread_id(void);
 static uint64_t g_uniq_until;
-static uint32_t g_uniq_seen[512][2];
+static uint32_t g_uniq_seen[1024][2];
 static int g_uniq_n;
 void hle_trace_unique(int seconds) {
     g_uniq_until = hle_time_us() + (uint64_t)seconds * 1000000u;
@@ -100,7 +100,7 @@ static void trace_unique(const ImportEntry *e, uint32_t idx, Ctx *c) {
     if (hle_time_us() > g_uniq_until) { g_uniq_until = 0; fprintf(stderr, "[TRACE] end\n"); return; }
     for (int k = 0; k < g_uniq_n; k++)
         if (g_uniq_seen[k][0] == idx && g_uniq_seen[k][1] == c->r[31]) return;
-    if (g_uniq_n >= 512) return;
+    if (g_uniq_n >= 1024) return;
     g_uniq_seen[g_uniq_n][0] = idx;
     g_uniq_seen[g_uniq_n++][1] = c->r[31];
     fprintf(stderr, "[TRACE] %X %s(%08X, %08X, %08X, %08X) ra=%08X\n", hle_current_thread_id(), e->name, c->r[4], c->r[5],
