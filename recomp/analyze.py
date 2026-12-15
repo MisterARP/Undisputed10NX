@@ -100,6 +100,15 @@ class Program:
         self.jump_tables = self._find_jump_tables()
         self._find_functions()
 
+    def _after_return(self, a):
+        """a follows `jr ra` + delay slot (+ alignment nops), or starts a code range"""
+        if any(a == lo for lo, _ in self.ranges):
+            return True
+        j = a - 4
+        while j > a - 20 and self.in_text(j) and self.img.u32(j) == 0:
+            j -= 4
+        return self.img.u32(j) == 0x03E00008 or self.img.u32(j - 4) == 0x03E00008
+
     def in_text(self, a):
         return any(lo <= a < hi for lo, hi in self.ranges)
 
@@ -139,6 +148,10 @@ class Program:
     def _find_functions(self):
         img = self.img
         case_labels = {t for targets in self.jump_tables.values() for t in targets}
+        overlay = ".ctors" in img.sections
+        if overlay:
+            dsec = img.sections[".data"]
+            own_lo, own_hi = self.text_start - 0x40, dsec.addr + dsec.size
         starts = {}
         for pc, size in eh_frame_functions(img):
             if self.in_text(pc):
@@ -151,6 +164,10 @@ class Program:
             if target in case_labels:
                 continue
             if typ == elf.R_MIPS_32 and self.in_text(target) and not self.in_text(loc):
+                # an overlay: the main executable's data also points into the other overlays that share
+                # this address range, so trust those pointers only where a function plausibly starts
+                if overlay and not own_lo <= loc < own_hi and not self._after_return(target):
+                    continue
                 starts.setdefault(target, "dataptr")
             # la/addiu pairs building a code address (callbacks passed as args)
             if typ == elf.R_MIPS_LO16 and self.in_text(target) and self.in_text(loc):
