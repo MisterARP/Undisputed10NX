@@ -788,7 +788,12 @@ static int32_t count_read(int32_t r) {
 void sceIoRead(Ctx *c) {
     OpenFile *f = fd_get(ARG(0));
     if (!f) { RET(count_read((int32_t)SCE_ERROR_ERRNO_EBADF)); return; }
-    RET(count_read(do_read(f, ARG(1), ARG(2))));
+    struct timespec t0, t1;
+    clock_gettime(CLOCK_MONOTONIC, &t0);
+    int32_t r = do_read(f, ARG(1), ARG(2));
+    clock_gettime(CLOCK_MONOTONIC, &t1);
+    g_hle_diag.rd_us += (uint64_t)((t1.tv_sec - t0.tv_sec) * 1000000LL + (t1.tv_nsec - t0.tv_nsec) / 1000);
+    RET(count_read(r));
 }
 
 void sceIoWrite(Ctx *c) {
@@ -844,7 +849,12 @@ void sceIoCloseAsync(Ctx *c) {
 void sceIoReadAsync(Ctx *c) {
     OpenFile *f = fd_get(ARG(0));
     if (!f) { RET(count_read((int32_t)SCE_ERROR_ERRNO_EBADF)); return; }
-    async_done(f, (uint64_t)(int64_t)count_read(do_read(f, ARG(1), ARG(2))));
+    struct timespec t0, t1;
+    clock_gettime(CLOCK_MONOTONIC, &t0);
+    int32_t r = do_read(f, ARG(1), ARG(2));
+    clock_gettime(CLOCK_MONOTONIC, &t1);
+    g_hle_diag.rd_us += (uint64_t)((t1.tv_sec - t0.tv_sec) * 1000000LL + (t1.tv_nsec - t0.tv_nsec) / 1000);
+    async_done(f, (uint64_t)(int64_t)count_read(r));
     RET(0);
 }
 

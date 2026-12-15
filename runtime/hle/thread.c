@@ -53,6 +53,7 @@ struct Thread {
     int wakeup_count;
     uint32_t exit_status;
     uint32_t arglen, argp;
+    uint64_t dl_n, dl_us, dl_n0, dl_us0;  // sceKernelDelayThread calls and requested time (load stats)
 };
 
 typedef struct {
@@ -828,6 +829,8 @@ void thread_delay(Ctx *c, uint64_t usec, int allow_cb) {
     (void)allow_cb;
     Thread *self = tls_self;
     if (usec < 200) usec = 200;  // the PSP never delays for less than this
+    self->dl_n++;
+    self->dl_us += usec;
     self->status = ST_WAITING;
     self->wait_type = W_DELAY;
     self->timeout_ptr = 0;
@@ -836,6 +839,64 @@ void thread_delay(Ctx *c, uint64_t usec, int allow_cb) {
     RET(0);
 }
 void sceKernelDelayThread(Ctx *c) { thread_delay(c, ARG(0), 0); }
+
+// Load-time stats, from the heartbeat. While the game reads files (a load), prints a [LOAD] line per heartbeat
+// with the read time, the time no guest thread could run and the threads that slept the most; when the reads
+// stop, a [LOAD-END] line sums the whole load. This shows where a load's time goes: reading, the game's own
+// code (guest CPU), or waiting (delays, vblank).
+#include "hle_diag.h"
+void hle_load_line(double dt, double guest_ms_s) {
+    static uint64_t l_calls, l_bytes, l_rdus, l_idle;
+    static int active, quiet;
+    static double w_t, w_io, w_mb, w_idle, w_guest;
+    uint64_t calls = g_hle_diag.rd_calls, bytes = g_hle_diag.rd_bytes, rdus = g_hle_diag.rd_us, idle = g_idle_us;
+    uint64_t dc = calls - l_calls, db = bytes - l_bytes;
+    double io_ms = (double)(rdus - l_rdus) / 1000.0, idle_ms = (double)(idle - l_idle) / 1000.0;
+    l_calls = calls; l_bytes = bytes; l_rdus = rdus; l_idle = idle;
+    int loading = db >= 256 * 1024 || dc >= 8;
+    if (loading) {
+        if (!active) { active = 1; w_t = w_io = w_mb = w_idle = w_guest = 0; }
+        quiet = 0;
+    } else if (active && ++quiet >= 2) {
+        fprintf(stderr, "[LOAD-END] %.1f s: reading %.2f s (%.1f MB), game code %.2f s, nothing to run %.2f s\n",
+                w_t, w_io / 1000.0, w_mb, w_guest / 1000.0, w_idle / 1000.0);
+        active = 0;
+    }
+    char sl[256];
+    size_t sp = 0;
+    sl[0] = 0;
+    if (pthread_mutex_trylock(&g_big) == 0) {
+        Thread *top[4] = {0};
+        for (int k = 1; k < MAX_OBJ; k++) {
+            Thread *t = g_obj[k];
+            if (!t || t->h.type != OBJ_THREAD) continue;
+            uint64_t d = t->dl_us - t->dl_us0;
+            for (int j = 0; j < 4; j++)
+                if (!top[j] || d > top[j]->dl_us - top[j]->dl_us0) {
+                    memmove(&top[j + 1], &top[j], (size_t)(3 - j) * sizeof top[0]);
+                    top[j] = t;
+                    break;
+                }
+        }
+        for (int j = 0; j < 4 && top[j]; j++) {
+            Thread *t = top[j];
+            uint64_t n = t->dl_n - t->dl_n0, us = t->dl_us - t->dl_us0;
+            if (!n) break;
+            int w = snprintf(sl + sp, sizeof sl - sp, " %s:%llux%lluus", t->h.name, (unsigned long long)n,
+                             (unsigned long long)(us / n));
+            if (w > 0 && (size_t)w < sizeof sl - sp) sp += (size_t)w;
+        }
+        for (int k = 1; k < MAX_OBJ; k++) {
+            Thread *t = g_obj[k];
+            if (t && t->h.type == OBJ_THREAD) { t->dl_n0 = t->dl_n; t->dl_us0 = t->dl_us; }
+        }
+        pthread_mutex_unlock(&g_big);
+    }
+    if (!active) return;
+    w_t += dt; w_io += io_ms; w_mb += (double)db / 1048576.0; w_idle += idle_ms; w_guest += guest_ms_s * dt;
+    fprintf(stderr, "[LOAD] %.0f KB/s reads=%llu read=%.0f ms/s idle=%.0f ms/s guest=%.0f ms/s | sleeps:%s\n",
+            (double)db / 1024.0 / dt, (unsigned long long)dc, io_ms / dt, idle_ms / dt, guest_ms_s, sl);
+}
 void sceKernelDelayThreadCB(Ctx *c) { thread_delay(c, ARG(0), 1); }
 
 void hle_wait_gpu(Ctx *c, int list_id) {

@@ -513,6 +513,10 @@ static void heartbeat_report(uint64_t now, uint64_t freq) {
         }
     }
 
+    {
+        extern void hle_load_line(double dt, double guest_ms_s);
+        hle_load_line(dt, role_ms_s[NX_ROLE_GUEST]);
+    }
     char aud[640];
     hle_diag_aud_line(aud, sizeof aud, dt);
     char secs[160];

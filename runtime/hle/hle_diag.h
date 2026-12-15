@@ -28,7 +28,7 @@ typedef struct {
     uint32_t sas_last_err;
     const char *sas_last_err_fn;
     // sceIoRead / sceIoReadAsync (io.c)
-    uint64_t rd_calls, rd_errs, rd_bytes;
+    uint64_t rd_calls, rd_errs, rd_bytes, rd_us;  // rd_us: host time spent reading
     uint32_t rd_last_err;
 } HleDiag;
 
