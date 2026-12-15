@@ -169,12 +169,27 @@ static RecompFunc find_in(const FuncEntry *t, unsigned n, uint32_t addr) {
     return lo < n && t[lo].addr == addr ? t[lo].fn : NULL;
 }
 
-static RecompFunc find_func(uint32_t addr) {
-    addr &= 0x1FFFFFFFu;
+static RecompFunc find_func_slow(uint32_t addr) {
     // UndisputedNX: code in the MWo3 overlay region belongs to whichever overlay is loaded now
     // (nx/game/overlays.c reads its id from the header the game loaded with it).
     RecompFunc fn = overlay_find_func(addr);
     return fn ? fn : find_in(g_funcs, g_func_count, addr);
+}
+
+// Indirect calls (C++ virtual calls) are frequent: a direct-mapped cache in front of the binary search.
+// The tag (overlay_cache_tag) changes when another overlay is loaded at the same addresses.
+static struct { uint32_t addr, tag; RecompFunc fn; } s_fcache[8192];
+static RecompFunc find_func(uint32_t addr) {
+    addr &= 0x1FFFFFFFu;
+    uint32_t tag = overlay_cache_tag(addr), k = (addr >> 2) & 8191u;
+    if (s_fcache[k].addr == addr && s_fcache[k].tag == tag && s_fcache[k].fn) return s_fcache[k].fn;
+    RecompFunc fn = find_func_slow(addr);
+    if (fn) {
+        s_fcache[k].addr = addr;
+        s_fcache[k].tag = tag;
+        s_fcache[k].fn = fn;
+    }
+    return fn;
 }
 #endif
 

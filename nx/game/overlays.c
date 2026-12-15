@@ -25,6 +25,12 @@ static RecompFunc lookup(const FuncEntry *t, unsigned n, uint32_t addr) {
     return lo < n && t[lo].addr == addr ? t[lo].fn : NULL;
 }
 
+// Cache tag for runtime/main.c's indirect-call cache: which overlay owns addr now (0 outside the region).
+uint32_t overlay_cache_tag(uint32_t addr) {
+    if (addr < OVERLAY_BASE || addr >= OVERLAY_END) return 0;
+    return mem_r32(OVERLAY_BASE) == 0x336F574Du ? 0x100u | mem_r32(OVERLAY_BASE + 4) : 1u;
+}
+
 RecompFunc overlay_find_func(uint32_t addr) {
     if (addr < OVERLAY_BASE || addr >= OVERLAY_END) return NULL;
     if (mem_r32(OVERLAY_BASE) != 0x336F574Du) return NULL;  // "MWo3": nothing loaded

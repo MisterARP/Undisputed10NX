@@ -280,6 +280,9 @@ void sceAtracDecodeData(Ctx *c) {
             seek(a, a->loop_start);
         } else if (a->cur > a->end_sample) {
             finish = 1;
+            static int n_;
+            if (n_++ < 60) fprintf(stderr, "[ATRAC] %u finished (samples=%d loop=%d..%d num=%d)\n", ARG(0),
+                                   a->end_sample + 1, a->loop_start, a->loop_end, a->loop_num);
         }
     }
     if (ARG(2)) mem_w32(ARG(2), (uint32_t)n);
@@ -310,7 +313,14 @@ void sceAtracGetNextDecodePosition(Ctx *c) {
 void sceAtracSetLoopNum(Ctx *c) {
     Atrac *a = get(ARG(0));
     if (!a) { RET(ERR_BAD_ID); return; }
-    if (a->loop_start < 0) { RET(ERR_NO_LOOP_INFO); return; }
+    if (a->loop_start < 0) {
+        static int n_;
+        if (n_++ < 60)
+            fprintf(stderr, "[ATRAC] %u SetLoopNum(%d): no loop info (samples=%d file=%u streamed=%d)\n", ARG(0),
+                    (int)ARG(1), a->end_sample + 1, a->file_size, a->streamed);
+        RET(ERR_NO_LOOP_INFO);
+        return;
+    }
     a->loop_num = (int)ARG(1);
     RET(0);
 }

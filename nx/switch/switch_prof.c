@@ -122,9 +122,10 @@ static void prof_sample(Handle h) {
     }
     (void)rc_resume;
     if (s_log_mode) {
-        uint32_t prev;
+        uint32_t prev, cur;
         memcpy(&prev, (const void *)(uintptr_t)(ctx.pc.x - 4), 4);
-        if ((prev & 0xFFE0001Fu) == 0xD4000001u) return;  // stopped right after an svc: waiting, not running
+        memcpy(&cur, (const void *)(uintptr_t)ctx.pc.x, 4);
+        if ((prev & 0xFFE0001Fu) == 0xD4000001u || (cur & 0xFFE0001Fu) == 0xD4000001u) return;  // in a kernel wait
         hist_add(to_text_off(ctx.pc.x));
     }
     else push_pair(to_text_off(ctx.pc.x), to_text_off(ctx.lr));

@@ -30,6 +30,7 @@ typedef struct {
     int type;
     char name[32];
     uint32_t attr;
+    int id_slot;  // index in g_obj
 } ObjHeader;
 
 struct Thread {
@@ -114,6 +115,28 @@ static uint64_t vblank_count(void) { return hle_time_us() / VBLANK_US; }
 
 // ---------------------------------------------------------------- objects
 
+// Threads also live in a compact list, in id order: the scheduler walks it on every HLE call, and walking
+// all MAX_OBJ slots there cost a large share of the guest core.
+static void *g_thread_list[MAX_OBJ];
+static int g_thread_n;
+static void thread_list_add(void *o, int k) {
+    int i = g_thread_n;
+    while (i > 0 && (int)(((ObjHeader *)g_thread_list[i - 1])->id_slot) > k) {
+        g_thread_list[i] = g_thread_list[i - 1];
+        i--;
+    }
+    g_thread_list[i] = o;
+    g_thread_n++;
+}
+static void thread_list_del(void *o) {
+    for (int i = 0; i < g_thread_n; i++)
+        if (g_thread_list[i] == o) {
+            memmove(&g_thread_list[i], &g_thread_list[i + 1], (size_t)(g_thread_n - i - 1) * sizeof(void *));
+            g_thread_n--;
+            return;
+        }
+}
+
 static int obj_new(void *o, int type, uint32_t name_ptr, uint32_t attr) {
     for (int k = 1; k < MAX_OBJ; k++)
         if (!g_obj[k]) {
@@ -125,6 +148,8 @@ static int obj_new(void *o, int type, uint32_t name_ptr, uint32_t attr) {
                 h->name[31] = 0;
             }
             g_obj[k] = o;
+            h->id_slot = k;
+            if (type == OBJ_THREAD) thread_list_add(o, k);
             return OBJ_ID_BASE + k;
         }
     return -1;
@@ -136,12 +161,16 @@ static void *obj_get(int id, int type) {
     return ((ObjHeader *)g_obj[k])->type == type ? g_obj[k] : NULL;
 }
 
-static void obj_del(int id) { g_obj[id - OBJ_ID_BASE] = NULL; }
+static void obj_del(int id) {
+    int k = id - OBJ_ID_BASE;
+    if (k <= 0 || k >= MAX_OBJ || !g_obj[k]) return;
+    if (((ObjHeader *)g_obj[k])->type == OBJ_THREAD) thread_list_del(g_obj[k]);
+    g_obj[k] = NULL;
+}
 
-#define FOR_EACH_THREAD(t)                                                          \
-    for (int k_ = 1; k_ < MAX_OBJ; k_++)                                            \
-        for (Thread *t = g_obj[k_] && ((ObjHeader *)g_obj[k_])->type == OBJ_THREAD \
-                             ? g_obj[k_] : NULL; t; t = NULL)
+#define FOR_EACH_THREAD(t)                    \
+    for (int k_ = 0; k_ < g_thread_n; k_++) \
+        for (Thread *t = g_thread_list[k_]; t; t = NULL)
 
 // ---------------------------------------------------------------- scheduler
 

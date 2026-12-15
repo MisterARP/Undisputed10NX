@@ -8,3 +8,4 @@
 #define OVERLAY_END  0x08E45900u  // start of the heap section in the EBOOT
 
 RecompFunc overlay_find_func(uint32_t addr);
+uint32_t overlay_cache_tag(uint32_t addr);
