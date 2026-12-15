@@ -87,6 +87,7 @@ static void trace(Ctx *c, uint32_t idx) {
 // hle_trace_unique(seconds): for that long, log every distinct (call, return address) pair once, with its
 // arguments and thread: shows what a stuck screen loops on.
 uint32_t hle_current_thread_id(void);
+void net_pending_events(Ctx *c);
 static uint64_t g_uniq_until;
 static uint32_t g_uniq_seen[1024][2];
 static int g_uniq_n;
@@ -110,6 +111,7 @@ static void trace_unique(const ImportEntry *e, uint32_t idx, Ctx *c) {
 void hle_call(Ctx *c, uint32_t idx) {
     const ImportEntry *e = &g_imports[idx];
     trace_unique(e, idx, c);
+    net_pending_events(c);
     HleFunc fn = g_resolved[idx];
     trace(c, idx);
 #ifdef __SWITCH__

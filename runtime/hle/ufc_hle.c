@@ -298,7 +298,8 @@ void sceNetAdhocctlAddHandler(Ctx *c) {
     RET(1);
 }
 // Adhocctl behaves like a PSP with WLAN on and nobody in range: Connect/Create/Join succeed, the
-// "connected" event reaches the game's handler on its next GetState poll, and Disconnect ends it. Failing
+// "connected" event reaches the game's handler on the next HLE call after Connect returns (as from the
+// PSP's adhocctl thread), and Disconnect ends it. Failing
 // Connect sent the game down an error path that left the return to the main menu stuck in its transition.
 static int g_actl_state, g_actl_pending;
 static uint8_t g_actl_group[8];
@@ -306,9 +307,9 @@ static void actl_connect(Ctx *c, const char *name) {
     memset(g_actl_group, 0, sizeof g_actl_group);
     if (ARG(0)) for (int k = 0; k < 8; k++) g_actl_group[k] = mem_r8(ARG(0) + k);
     g_actl_state = 1;
-    g_actl_pending = 1;
     net_log(name, c, 0);
     RET(0);
+    g_actl_pending = 1;
 }
 void sceNetAdhocctlConnect(Ctx *c) { actl_connect(c, "sceNetAdhocctlConnect"); }
 void sceNetAdhocctlCreate(Ctx *c) { actl_connect(c, "sceNetAdhocctlCreate"); }
@@ -327,11 +328,17 @@ void sceNetAdhocctlTerm(Ctx *c) {
     g_actl_state = g_actl_pending = 0;
     RET(0);
 }
+// Called by hle_call before every import (runtime/hle/dispatch.c).
+void net_pending_events(Ctx *c) {
+    static int busy;
+    if (!g_actl_pending || busy || !g_actl_state) return;
+    g_actl_pending = 0;
+    busy = 1;
+    actl_event(c, 1, 0);  // connected
+    busy = 0;
+}
 void sceNetAdhocctlGetState(Ctx *c) {
-    if (g_actl_pending) {
-        g_actl_pending = 0;
-        actl_event(c, 1, 0);  // connected
-    }
+    net_pending_events(c);
     if (ARG(0)) mem_w32(ARG(0), (uint32_t)g_actl_state);
     net_log("sceNetAdhocctlGetState", c, 0);
     RET(0);
