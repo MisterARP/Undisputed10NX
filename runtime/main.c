@@ -392,6 +392,10 @@ int main(int argc, char **argv) {
     strcpy((char *)host(argp), boot_path);
     boot.r[4] = (uint32_t)strlen(boot_path) + 1;  // module_start(args, argp)
     boot.r[5] = argp;
+    // $gp of the module (sceModuleInfo): threads inherit it from their creator. The overlays address their
+    // data through it, so a zero $gp sent them to garbage (the Ad-hoc search crashed).
+    extern uint32_t game_module_gp(void);
+    boot.r[28] = game_module_gp();
     if (getenv("HEADLESS")) {
         fprintf(stderr, "starting module_start at %08X\n", g_entry);
         sched_boot(&boot);

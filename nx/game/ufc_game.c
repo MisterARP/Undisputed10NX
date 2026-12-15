@@ -68,3 +68,6 @@ void t5mob_draw(const float vp[16], const float zmap[2], const float s[3], const
 }
 
 uint32_t t5stage_frames(void) { return 0; }
+
+// $gp from the EBOOT's sceModuleInfo (UFC Undisputed 2010, ULES01410).
+uint32_t game_module_gp(void) { return 0x08C31584u; }

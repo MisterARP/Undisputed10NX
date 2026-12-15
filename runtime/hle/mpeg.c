@@ -17,6 +17,21 @@ enum { RB_PACKETS = 0x00, RB_READ = 0x04, RB_WRITTEN = 0x08, RB_FREE = 0x0C, RB_
        RB_DATA = 0x14, RB_CB = 0x18, RB_CBARG = 0x1C, RB_UPPER = 0x20, RB_MPEG = 0x28 };
 
 static uint32_t g_ring;  // the game uses a single movie at a time
+// Ring accounting kept here, mirrored to the guest struct (the game writes some of those fields itself, which
+// once made the free count exceed the ring size and stopped the feeding: movies froze after ~13 s).
+static uint32_t g_rb_total, g_rb_inring, g_rb_written, g_rb_read;
+static void rb_sync(void) {
+    if (!g_ring) return;
+    mem_w32(g_ring + RB_READ, g_rb_read);
+    mem_w32(g_ring + RB_WRITTEN, g_rb_written);
+    mem_w32(g_ring + RB_FREE, g_rb_inring);  // packetsAvail: packets held in the ring (as on the PSP)
+}
+static void rb_release(uint32_t n) {
+    if (n > g_rb_inring) n = g_rb_inring;
+    g_rb_inring -= n;
+    g_rb_read += n;
+    rb_sync();
+}
 static uint64_t g_pts, g_apts;  // video / audio timestamps (90 kHz)
 static int g_pixel_mode = 3;
 
@@ -97,10 +112,7 @@ static void release_packets(void) {
         g_pkt_tail++;
         n++;
     }
-    if (n && g_ring) {
-        mem_w32(g_ring + RB_FREE, mem_r32(g_ring + RB_FREE) + n);
-        mem_w32(g_ring + RB_READ, mem_r32(g_ring + RB_READ) + n);
-    }
+    if (n) rb_release(n);
 }
 
 // Diagnostics: one [MPEG] line every 2 s while a movie plays (to find where playback stalls).
@@ -112,10 +124,10 @@ static void mpeg_diag(void) {
     if (now - last < 2000000) return;
     last = now;
     fprintf(stderr, "[MPEG] put=%u/%upkt short=%u | avc ok=%u nodata=%u | dec ok=%u none=%u | atrac ok=%u nodata=%u | "
-                    "ring free=%u/%u wr=%u rd=%u | fifo v=%u a=%u | pend=%u pts=%llu\n",
+                    "ring free=%u/%u wr=%u rd=%u inring=%u | fifo v=%u a=%u | pend=%u pts=%llu\n",
             g_md.put_calls, g_md.put_pkts, g_md.put_short, g_md.avc_ok, g_md.avc_nodata, g_md.dec_ok, g_md.dec_none,
-            g_md.at_ok, g_md.at_nodata, g_ring ? mem_r32(g_ring + RB_FREE) : 0, g_ring ? mem_r32(g_ring + RB_PACKETS) : 0,
-            g_ring ? mem_r32(g_ring + RB_WRITTEN) : 0, g_ring ? mem_r32(g_ring + RB_READ) : 0,
+            g_md.at_ok, g_md.at_nodata, g_rb_total - g_rb_inring, g_rb_total,
+            g_ring ? mem_r32(g_ring + RB_WRITTEN) : 0, g_ring ? mem_r32(g_ring + RB_READ) : 0, g_rb_inring,
             (unsigned)(g_video.w - g_video.r), (unsigned)(g_audio.w - g_audio.r), g_pkt_head - g_pkt_tail,
             (unsigned long long)g_pts);
     memset(&g_md, 0, sizeof g_md);
@@ -133,12 +145,14 @@ void sceMpegRingbufferConstruct(Ctx *c) {
     uint32_t rb = ARG(0);
     memset(host(rb), 0, 0x2C);
     mem_w32(rb + RB_PACKETS, ARG(1));
-    mem_w32(rb + RB_FREE, ARG(1));
+    mem_w32(rb + RB_FREE, 0);
     mem_w32(rb + RB_PSIZE, PACKET);
     mem_w32(rb + RB_DATA, ARG(2));
     mem_w32(rb + RB_CB, ARG(4));
     mem_w32(rb + RB_CBARG, ARG(5));
     mem_w32(rb + RB_UPPER, ARG(2) + ARG(1) * PACKET);
+    g_rb_total = ARG(1);
+    g_rb_inring = g_rb_written = g_rb_read = 0;
     RET(0);
 }
 void sceMpegRingbufferDestruct(Ctx *c) { RET(0); }
@@ -148,6 +162,8 @@ void sceMpegCreate(Ctx *c) {
     mem_w32(ARG(0), ARG(1));
     g_ring = ARG(3);
     mem_w32(g_ring + RB_MPEG, ARG(0));
+    g_rb_total = mem_r32(g_ring + RB_PACKETS);
+    g_rb_inring = g_rb_written = g_rb_read = 0;
     g_pts = g_apts = 0;
     mpeg_reset_streams();
     RET(0);
@@ -187,27 +203,27 @@ void sceMpegAvcDecodeMode(Ctx *c) {
 }
 
 void sceMpegFlushAllStream(Ctx *c) {
-    if (g_ring) {
-        mem_w32(g_ring + RB_FREE, mem_r32(g_ring + RB_PACKETS));
-        mem_w32(g_ring + RB_READ, 0);
-        mem_w32(g_ring + RB_WRITTEN, 0);
-    }
+    g_rb_inring = g_rb_written = g_rb_read = 0;
+    rb_sync();
     mpeg_reset_streams();
     RET(0);
 }
 
-void sceMpegRingbufferAvailableSize(Ctx *c) { RET(mem_r32(ARG(0) + RB_FREE)); }
+void sceMpegRingbufferAvailableSize(Ctx *c) {
+    if (ARG(0) == g_ring && g_ring) { RET(g_rb_total - g_rb_inring); return; }
+    RET(mem_r32(ARG(0) + RB_PACKETS) - mem_r32(ARG(0) + RB_FREE));
+}
 
 // (ringbuf, numPackets, available): pull data through the game's callback
 void sceMpegRingbufferPut(Ctx *c) {
-    uint32_t rb = ARG(0), want = ARG(1), total = mem_r32(rb + RB_PACKETS);
-    uint32_t free_ = mem_r32(rb + RB_FREE);
+    uint32_t rb = ARG(0), want = ARG(1), total = g_rb_total ? g_rb_total : mem_r32(rb + RB_PACKETS);
+    uint32_t free_ = total - g_rb_inring;
     if (want > free_) want = free_;
     uint32_t added = 0;
     g_md.put_calls++;
     mpeg_diag();
     while (want > 0) {
-        uint32_t wpos = mem_r32(rb + RB_WRITTEN) % total;
+        uint32_t wpos = g_rb_written % total;
         uint32_t chunk = total - wpos < want ? total - wpos : want;
         hle_call_guest(c, mem_r32(rb + RB_CB), mem_r32(rb + RB_DATA) + wpos * PACKET, chunk,
                        mem_r32(rb + RB_CBARG));
@@ -220,8 +236,9 @@ void sceMpegRingbufferPut(Ctx *c) {
             demux_packet(host(mem_r32(rb + RB_DATA) + (wpos + (uint32_t)k) % total * PACKET));
             g_pkt_end[g_pkt_head++ % 4096] = g_video_in;
         }
-        mem_w32(rb + RB_WRITTEN, mem_r32(rb + RB_WRITTEN) + (uint32_t)got);
-        mem_w32(rb + RB_FREE, mem_r32(rb + RB_FREE) - (uint32_t)got);
+        g_rb_written += (uint32_t)got;
+        g_rb_inring += (uint32_t)got;
+        rb_sync();
         added += (uint32_t)got;
         want -= (uint32_t)got;
         if ((uint32_t)got < chunk) { g_md.put_short++; break; }
@@ -252,10 +269,9 @@ void sceMpegGetAvcAu(Ctx *c) {
         // it holds are only released as video is consumed: hand them all back (their bytes are already in
         // the FIFO) so the game can read on. Without this a movie froze halfway.
         uint32_t n = g_pkt_head - g_pkt_tail;
-        if (n && g_ring) {
+        if (n) {
             g_pkt_tail = g_pkt_head;
-            mem_w32(g_ring + RB_FREE, mem_r32(g_ring + RB_FREE) + n);
-            mem_w32(g_ring + RB_READ, mem_r32(g_ring + RB_READ) + n);
+            rb_release(n);
         }
         g_md.avc_nodata++;
         mpeg_diag();
